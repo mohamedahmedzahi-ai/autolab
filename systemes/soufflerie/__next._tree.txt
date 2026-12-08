@@ -1,5 +1,0 @@
-:HL["/_next/static/chunks/0hmwhalf6tg3c.css","style"]
-3:[["children",{"s":"__PAGE__","h":160}]]
-2:[["children",{"s":{"n":"id","t":"d","k":"soufflerie","s":[]},"h":96,"c":"$Q3"}]]
-1:[["children",{"s":"systemes","h":96,"c":"$Q2"}]]
-0:{"b":"pqBQ_yV7Ywkqs5KsDE3Vb","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
