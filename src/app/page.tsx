@@ -49,6 +49,7 @@ const features = [
   { t: 'Moteur de calcul', d: 'Fonctions de transfert, pôles, zéros, formule de Black, classe, formes canoniques — tout est recalculé en direct.' },
   { t: 'Analyse temporelle', d: 'Réponses indicielle, impulsionnelle, rampe. Les 3 régimes du 2ᵉ ordre avec les formules exactes du cours.' },
   { t: 'Analyse fréquentielle', d: 'Bode (asymptotes à la M. Chatti + courbe exacte), Nyquist, Black, marges mφ et mG, critère du revers.' },
+  { t: 'Identification Bode', d: 'L’atelier du « 4 pts » du DS 2026 : retrouver la FTBO cachée (pentes, cassures, K, paliers) — exercices aléatoires à graine et cible exacte, chrono 3 min.' },
   { t: 'Stabilité', d: 'Tableau de Routh interactif, cas piégés (ligne nulle, polynôme auxiliaire ±jω), gain critique K littéral.' },
   { t: 'Correcteurs', d: 'P, I, D, PI, PD, PID — compensation pôle-zéro, placement de pôles, retour tachymétrique.' },
   { t: 'Simulation 2D & 3D', d: 'Chaque système réel animé (le moteur tourne, l’antenne pointe…) — piloté par le calcul, pas des valeurs préchargées.' },
@@ -67,8 +68,8 @@ export default function Home() {
           paramètres réels des TD, DS et annales.
         </p>
         <p className="muted">
-          Réponses temporelles · Bode · Nyquist · Black · Routh · Correcteurs PID · 7 systèmes fil
-          rouge
+          Réponses temporelles · Bode · Nyquist · Black · Routh · Correcteurs PID · Atelier
+          Identification (DS 2026) · 7 systèmes fil rouge
         </p>
         <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginTop: 18 }}>
           <Link href="/systemes" className="btn">
@@ -143,6 +144,18 @@ export default function Home() {
               système.
             </p>
             <Link href="/systemes" className="btn ghost">
+              Y aller →
+            </Link>
+          </div>
+          <div className="card">
+            <h3>L’Atelier Identification est ouvert</h3>
+            <p className="muted" style={{ margin: '6px 0 12px' }}>
+              Le « 4 pts » du DS 2026 (recette n°5, 2016→2026) : un Bode asymptotique s’affiche, la FTBO
+              reste cachée — lire pentes, cassures, gain et paliers de phase, saisir la réponse,
+              valider aux tolérances de l’examen (±0,05 décade, ±1 dB). Cible 2026 en aveugle,
+              chrono 3 minutes, série de scores et exercices à graine reproductible.
+            </p>
+            <Link href="/identification" className="btn ghost">
               Y aller →
             </Link>
           </div>
