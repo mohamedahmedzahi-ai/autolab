@@ -12,7 +12,7 @@
  *     pôles −2,5 et −15 → kp = 16,3, Ti = 0,435
  */
 import { TF } from './tf';
-import { unwrapDeg } from './freq';
+import { unwrapDeg, margins } from './freq';
 import { criticalK } from './routh';
 import { simulateStep } from './time';
 import type { Point } from './time';
@@ -348,4 +348,185 @@ export function avancePhimax(a: number): number {
 
 export function avanceWmax(a: number, t: number): number {
   return 1 / (t * Math.sqrt(a));
+}
+
+/** Inverse : a de l'avance depuis φmax — a = (1+sin φmax)/(1−sin φmax). */
+export function avanceFromPhi(phiDeg: number): number {
+  const s = Math.sin((phiDeg * Math.PI) / 180);
+  return (1 + s) / (1 - s);
+}
+
+/* ============ Recette n°7 — synthèse guidée de l'avance de phase (annales
+ * 2010/2016/2019 : « εv ≤ 0,1 ⟹ K ; compenser le pôle à 1/2 ; a = 10, T = 0,05 »)
+ *  L'exercice : G = K/[p(p+2)] = (K/2)·1/[p(1+0,5p)] :
+ *  1. K depuis εv : Kv = K/2 ≥ 1/εv ⟹ K = 20 ;
+ *  2. compenser le pôle : le zéro (1+aT·p) du correcteur annule (1+τ·p) ⟹ aT = τ = 0,5 ;
+ *  3. la boucle devient FTBO = Kv/[p(1+T·p)] ⟹ FTBF : T·p² + p + Kv ⟹
+ *     m = 1/(2·√(Kv·T)) ⟹ T = 1/(4m²·Kv) (m = √2/2 ⟹ T = 0,05) ;
+ *  4. a = aT/T = 0,5/0,05 = 10 ;
+ *  5. vérifier : ωc(K) = 4,25 rad/s ; mφ avant ≈ 25°, après ≈ 65° ; BF 2ᵉ ordre. ============ */
+
+/** Fenêtre de marges autour des cassures de L. */
+function wRangeOf(L: TF): [number, number] {
+  const cs = [...L.poles, ...L.zeros]
+    .map((z) => Math.hypot(z.re, z.im))
+    .filter((w) => w > 1e-9 && isFinite(w));
+  if (!cs.length) return [1e-2, 1e2];
+  return [Math.max(Math.min(...cs) / 20, 1e-5), Math.min(Math.max(...cs) * 20, 1e6)];
+}
+
+/** Kv = lim p·G(p) (classe 1) — analytique : num(0)/D(0) où den = p·D(p). */
+export function kvOf(G: TF): number | null {
+  if (G.classe !== 1 || G.num.length === 0 || Math.abs(G.den[1]) < 1e-12) return null;
+  const kv = Math.abs(G.num[0] / G.den[1]);
+  return isFinite(kv) && kv > 0 ? kv : null;
+}
+
+export interface AvanceSynthese {
+  /* Étape 1 — précision */
+  /** Kv de la FTBO courante (classe 1 ; null si classe ≠ 1). */
+  kv: number | null;
+  /** εv = 1/Kv. */
+  ev: number | null;
+  /** Kv requis par le cahier = 1/εv*. */
+  kvRequis: number;
+  /** Multiplicateur du gain à appliquer (≥ 1 ; 1 = précision déjà tenue). */
+  kMult: number;
+  /* Étape 2 — compensation */
+  /** aT = τ du pôle à compenser (suggestion : pôle réel le plus lent). */
+  aT: number | null;
+  /** Le pôle compensé (rad/s). */
+  poleComp: number | null;
+  /* Étape 3 — a : méthode du corrigé (identification 2ᵉ ordre) */
+  /** Éligible : classe 1 + un seul pôle réel + pas de zéro ⟹ FTBO réduite à
+   *  Kv/[p(1+Tp)] après compensation — la FTBF est un 2ᵉ ordre exact. */
+  eligibleIdentification: boolean;
+  /** a = aT/T. */
+  a: number | null;
+  /** T = 1/(4m²·Kv). */
+  t: number | null;
+  /* Étape 3 bis — formule générale du cours */
+  /** mφ de la FTBO avec le gain réglé (avant correction). */
+  mphiAvant: number | null;
+  /** φmax = mφ* − mφ avant + sécurité. */
+  phiMax: number | null;
+  /** a = (1+sin φmax)/(1−sin φmax). */
+  aFormule: number | null;
+  /* Étape 5 — vérification (avec le C(p) du mode identification si éligible) */
+  /** ωc avant correction (gain réglé). */
+  wc: number | null;
+  /** mφ après correction. */
+  mphiApres: number | null;
+  /** FTBF canonique (si 2ᵉ ordre) : m. */
+  bfM: number | null;
+  /** FTBF canonique : ω₀. */
+  bfW0: number | null;
+}
+
+/**
+ * Les 5 étapes de la recette de l'avance de phase, calculées sur G.
+ * Retourne null si G a un retard (Routh/marges hors méthode du cours) ou si
+ * aucun pôle réel n'est compensable.
+ */
+export function syntheseAvance(
+  G: TF,
+  opts: { evCible?: number; mCible?: number; mphiCible?: number; secuDeg?: number } = {},
+): AvanceSynthese | null {
+  if (G.delay > 1e-9) return null;
+  const evC = Math.min(Math.max(opts.evCible ?? 0.1, 1e-3), 10);
+  const m = Math.min(Math.max(opts.mCible ?? Math.SQRT1_2, 0.05), 0.95);
+  const mphiC = Math.min(Math.max(opts.mphiCible ?? 45, 10), 85);
+  const secu = Math.min(Math.max(opts.secuDeg ?? 5, 0), 20);
+
+  /* Étape 1 — précision */
+  const kv = kvOf(G);
+  const kvRequis = 1 / evC;
+  const kMult = kv === null ? 1 : Math.max(1, kvRequis / kv);
+  const ev = kv !== null ? 1 / kv : null;
+
+  /* Étape 2 — pôle à compenser (suggestion : le plus lent des pôles réels) */
+  const dom = dominantPoleTau(G);
+  const aT = dom?.tau ?? null;
+  const poleComp = dom ? dom.pole : null;
+  if (aT === null) return null;
+
+  /* Étape 3 — éligibilité à l'identification 2ᵉ ordre : classe 1, un seul
+     pôle (réel, hors origine), pas de zéro, pas de retard. */
+  const realPoles = G.poles.filter(
+    (p) =>
+      Math.abs(p.re) > 1e-7 &&
+      p.re < -1e-7 &&
+      Math.abs(p.im) < 1e-6 * Math.max(1, Math.abs(p.re)),
+  );
+  const otherPoles = G.poles.filter(
+    (p) => Math.abs(p.re) > 1e-7 || Math.abs(p.im) > 1e-7,
+  );
+  const eligible =
+    G.classe === 1 &&
+    G.num.length === 1 &&
+    realPoles.length === 1 &&
+    otherPoles.length === 1 &&
+    Math.abs(G.num[0]) > 1e-12;
+
+  /* identification : FTBO réduite = Kv/[p(1+Tp)] ⟹ m = 1/(2√(Kv·T)) */
+  let a: number | null = null;
+  let t: number | null = null;
+  if (eligible && kv !== null) {
+    const kvFinal = kv * kMult;
+    t = 1 / (4 * m * m * kvFinal);
+    a = aT / t;
+  }
+
+  /* formule générale : φmax = mφ* − mφ(K·G) + sécurité */
+  const Gk = TF.K(kMult).series(G);
+  const [wLo, wHi] = wRangeOf(Gk);
+  const margAvant = margins(Gk, wLo, wHi, 6000);
+  const mphiAvant = margAvant.mPhiDeg;
+  const phiMax =
+    mphiAvant !== null ? mphiC - mphiAvant + secu : null;
+  const aFormule =
+    phiMax !== null && phiMax > 0 && phiMax < 85 ? avanceFromPhi(phiMax) : null;
+
+  /* Étape 5 — vérification avec le C(p) calculé (mode identification si éligible) */
+  let mphiApres: number | null = null;
+  let bfM: number | null = null;
+  let bfW0: number | null = null;
+  const aVerif = a ?? aFormule;
+  const tVerif = t ?? (aVerif !== null ? aT / aVerif : null);
+  if (aVerif !== null && tVerif !== null && tVerif > 0) {
+    const C = new TF([1, aT], [1, tVerif]); // (1+aT·p)/(1+T·p)
+    const Lap = C.series(Gk);
+    const [wLoA, wHiA] = wRangeOf(Lap);
+    mphiApres = margins(Lap, wLoA, wHiA, 6000).mPhiDeg;
+    // FTBF : le pôle compensé reste symboliquement (pas de simplification
+    // polynomiale) — lire la paire complexe dominante : m = |Re|/ω₀, ω₀ = |p|.
+    // (l'exercice du DS : −10±j10 ⟹ m = √2/2, ω₀ = √200 = 14,1 rad/s)
+    const bfPoles = Lap.feedback().poles.filter(
+      (p) => Math.abs(p.im) > 1e-7 && p.re < -1e-9,
+    );
+    if (bfPoles.length) {
+      const domPair = bfPoles.reduce((x, y) => (Math.abs(x.re) <= Math.abs(y.re) ? x : y));
+      bfW0 = Math.hypot(domPair.re, domPair.im);
+      bfM = Math.abs(domPair.re) / bfW0;
+    }
+  }
+
+  return {
+    kv,
+    ev,
+    kvRequis,
+    kMult,
+    aT,
+    poleComp,
+    eligibleIdentification: eligible,
+    a,
+    t,
+    mphiAvant,
+    phiMax,
+    aFormule,
+    wc: margAvant.wGain,
+    mphiApres,
+    bfM,
+    bfW0,
+  };
 }
