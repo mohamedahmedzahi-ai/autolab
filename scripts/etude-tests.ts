@@ -3,7 +3,7 @@
  * Vérifie : structure (7 sections, aucun NaN, 6 tracés) pour les 8 systèmes,
  * valeurs attestées des annales (K critique antenne 12 166, D% = 9 % à
  * A = 312,5, PV D% ≈ 76 %, soufflerie mG = 18,6 dB + Routh inapplicable,
- * capsuleuse K_crit = 540,6 et G(0) = 92,6, radar εv = 0,02, MCC εp = 5 %),
+ * capsuleuse K_crit = 500,4 et G(0) = 99,9 (corrigé officiel), radar εv = 0,02, MCC εp = 5 %),
  * cohérence des verdicts (Routh ⟺ pôles), mode Studio et correcteur.
  * Exécuter : npx tsx scripts/etude-tests.ts
  */
@@ -224,9 +224,9 @@ console.log('— CAPSULEUSE (DS 9 juillet 2020) —');
 {
   const e = etudeSys(capsuleuse, { ...capsuleuse.defaults });
   const kcrit = frNum(kvRow(e, 'IV', 'K critique'));
-  check('K critique = 540,6 (±1 %)', approx(kcrit, 540.6, 0.01), String(kcrit));
+  check('K critique = 500,4 (±1 %)', approx(kcrit, 500.4, 0.01), String(kcrit));
   const kv = frNum(kvRow(e, 'I', 'Kv = lim p·G(p)'));
-  check('Kv = Ka·Rr·Gm(0) = 370,8 (Gm(0) = 92,6 du DS, ±0,5 %)', approx(kv, 370.8, 0.005), String(kv));
+  check('Kv = Ka·Rr·Gm(0) = 399,7 (Gm(0) ≈ 100 du corrigé, ±0,5 %)', approx(kv, 399.7, 0.005), String(kv));
 }
 
 console.log('— NAVIRE & AIRBUS (scénarios pédagogiques) —');

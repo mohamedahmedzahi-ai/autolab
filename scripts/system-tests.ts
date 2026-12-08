@@ -148,14 +148,14 @@ console.log('— SOUFFLERIE (18 mai 2018) —');
 console.log('— CAPSULEUSE (9 juillet 2020) —');
 {
   const b = capsuleuse.build({ Ka: 20, Rr: 0.2 });
-  // G(p) = 4/(0,0432 + 1,403e-4 p + 1,4e-8 p²) : gain 92,6, pôles −318 / −9703
-  const Gm = new TF([4], [4.315e-2, 1.40315e-4, 1.4e-8]);
-  const gain = 4 / 4.315e-2;
-  check('G(0) = Kc/(Rf+KeKc) ≈ 92,6', approx(gain, 92.6, 1e-2), `gain=${gain}`);
+  // G(p) = 4/(0,04003 + 1,400e-4 p + 1,4e-8 p²) : gain 99,9, pôles −294,6 / −9 705,6
+  const Gm = new TF([4], [4.00315e-2, 1.4000315e-4, 1.4e-8]);
+  const gain = 4 / 4.00315e-2;
+  check('G(0) = Kc/(Rf+KeKc) ≈ 100 (corrigé officiel)', approx(gain, 99.92, 1e-2), `gain=${gain}`);
   const poles = Gm.poles.map((p) => p.re).sort((a, b2) => b2 - a);
-  check('pôles réels ≈ −318 et −9 703 rad/s', approx(poles[0], -318, 0.05) && approx(poles[1], -9703, 0.05), `poles=${poles}`);
+  check('pôles réels ≈ −295 et −9 706 rad/s', approx(poles[0], -294.6, 0.05) && approx(poles[1], -9705.6, 0.05), `poles=${poles}`);
   const kcrit = criticalK(b.Grouth);
-  check('K critique (sur Ka) ≈ 540,6', kcrit !== null && approx(kcrit, 540.6, 0.02), `kcrit=${kcrit}`);
+  check('K critique (sur Ka) ≈ 500,4', kcrit !== null && approx(kcrit, 500.4, 0.02), `kcrit=${kcrit}`);
   check('FTBO position classe 1', b.G.classe === 1);
 }
 
