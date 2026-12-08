@@ -3,8 +3,8 @@
 > Source : analyse des 14 sujets distincts / 16 événements d'examens INSAT IIA2
 > (Pr. Chatti), documents `Automatique_Continue_Exam_Analysis_2009-2026.pdf` et
 > `Automatique_Continue_Exam_Parameters.xlsx` (banque de 79 paramètres).
-> Créé le 2026-12-09 — mise à jour après chaque phase. Dernière màj : Phase 3 (atelier
-> Identification Bode, le « 4 pts » du DS 2026) — les 7 recettes sont couvertes.
+> Créé le 2026-12-09 — mise à jour après chaque phase. Dernière màj : Phase 4 (mode
+> Annales & fiche « à mémoriser ») — les 7 recettes sont couvertes, les 4 phases livrées.
 
 ## 0. Ce que les annales imposent (constats clés)
 
@@ -105,16 +105,39 @@ Apparu en 2016/2017/2018/2019/2026 ; la moitié de la partie B du DS 2026.*
     ↔ TF, cible 2026 pentes/paliers/fenêtre/forme, formules briques ≡ TF.evalJw, déterminisme et
     validité du générateur, comparateur ± tolérances) ⟹ suite totale **413 PASS / 0 FAIL**.
 
-## PHASE 4 — Mode Annales & fiche « à mémoriser »
+## PHASE 4 — Mode Annales & fiche « à mémoriser » ✅ FAITE (2026-12-09)
 
-- **Page `/annales`** (~5 h) : les 16 événements 2009-2026 (sujet, barème, archétypes),
-  plan de bataille 90 min du DS 2026 (70 min capsuleuse / 15 min identification / 5 min vérification),
-  chaque question reliée au preset/prêt à charger + corrigé masqué (« Voir le corrigé »).
-- **Fiche intégrée** (page ou panneau) : kit du 2ᵉ ordre (D%, tr5%, ωr, Q), les 4 résultats
-  canoniques (Kv = K/2 ⟹ K ≥ 20 ; 0 < K < 30 ; k > 6 ; α = 658 V/rad, j = 0,02, εT = 0,04),
-  les 2 identités de modélisation (j = jm + Ja/r² ; Je = Jm + n²Jc).
-- Les textes des sujets proviennent de la transcription 146 pages (`transcript_full.md`) —
-  citer page + année pour chaque question.
+*La banque de sujets devient navigable : chaque question est reliée à son preset
+« prêt à charger », son corrigé masqué et sa citation de pages.*
+
+- **Page `/annales`** (nav « Annales » + carte Accueil) :
+  - **Les 16 événements 2009-2026** (14 sujets distincts + duplicatas attestés : mai 2018 ≈
+    mai 2019, 2016 = contrôle 2019) : date, session, barème, pages du recueil, documents
+    (AUTORISÉS uniquement en 2014), résumé et questions. Filtres par sujet (Bode, Marges,
+    Routh, Identification Bode…), recherche libre, cartes repliables (2026 ouverte par défaut).
+  - **Chaque question** : citation de pages du recueil (p. N), tags de sujets, bouton
+    **« Voir le corrigé »** (résultats clés masqués — soit corrigé officiel/manuscrit, soit
+    valeur moteur) et bouton **« Charger dans le Studio → »** (lien profond
+    `/studio?preset=…&tab=…`) ou lien système/atelier.
+  - **Plan de bataille DS 2026 (1h30)** : 0′→70′ capsuleuse V.A→V.I (avec les valeurs à
+    écrire : gain 100, ωn 1 690, ζ 2,96, ωc 286, mφ 44°, Kv 400, εv 2,5 mrad), 70′→85′
+    identification drone (cible 10(1+4p)/[p(1+5p)(1+p)²]), 85′→90′ relecture (pièges
+    « Soignez votre écriture », G(p) vs F(p), échelles imposées).
+  - **Fiche « à mémoriser »** : kit du 2ᵉ ordre (D%, t₁, Tp, tr5%, ωr, Q = 1/(2m√(1−m²)) —
+    les 3 valeurs repères 4,6/9,5/20 %), les 4 résultats canoniques (Kv = K/2 ⟹ K ≥ 20 ;
+    0 < K < 30 ; k > 6 ; α = 658 V/rad, j = 0,02, εT = 0,04), les 2 identités
+    (j = jm + Ja/r² ; Je = Jm + n²Jc) et les 7 pièges du recueil.
+- **Presets Studio** : `id` stables + lien profond `/studio?preset=<id>&tab=<onglet>`
+    (lu côté client, export statique) + preset n°9 « H = 50/(50+15p+p²) » (2009/2013).
+- **`scripts/annales-tests.ts`** (63 vérifications) : intégrité des 16 événements
+  (citations de pages, corrigés, presets, duplicatas, 1 seul phare/2014-docs), plan de
+  bataille (70+15+5 = 90), formules de la fiche re-calculées par le moteur, et chaque
+  valeur numérique des corrigés (marges 6,7/9,5/30 ; avance aT = 0,5, T = 0,05, a = 10,
+  ωc = 4,25 ; k > 6 par bissection ; 3ᵉ ordre k = ab/4 = 1 ; H50 ω₂ = 17,8, C ≈ 7,6 ;
+  Nyquist |G| = 0,8, mφ 6,6° → 36° avec Gr = 0,4 ; capsuleuse T₁ = 3,4 ms, T₂ = 0,10 ms,
+  Kv = 400 ; nacelle D% = 9,5 %) ⟹ suite totale **476 PASS / 0 FAIL**.
+- **Correction au passage** : l'aide-mémoire Bode du Studio donnait |H(jωr)| = K/2m —
+  remplacé par la formule exacte K/(2m·√(1−m²)), confirmée par le moteur.
 
 ## Suivi
 
@@ -123,4 +146,4 @@ Apparu en 2016/2017/2018/2019/2026 ; la moitié de la partie B du DS 2026.*
 | 1 — Données d'annales | ✅ terminée | 343 PASS / 0 FAIL (dont 28 annales) | 2026-12-09 |
 | 2 — Solveur K + avance guidée | ✅ terminée | 377 PASS / 0 FAIL (dont 32 annales) | 2026-12-09 |
 | 3 — Atelier identification Bode | ✅ terminée | 413 PASS / 0 FAIL (dont 36 identification) | 2026-12-09 |
-| 4 — Mode annales + fiche | ⬜ à faire | — | — |
+| 4 — Mode annales + fiche | ✅ terminée | 476 PASS / 0 FAIL (dont 63 annales) | 2026-12-09 |

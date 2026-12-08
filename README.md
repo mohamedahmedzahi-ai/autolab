@@ -4,7 +4,7 @@
 
 **Simulateur interactif d'Automatique Continue** — fidèle au cours de Pr. Chatti (INSAT)
 
-`Next.js 16` · `React 19` · `TypeScript` · `Three.js` · moteur mathématique **sans dépendance** · **315 tests ✔**
+`Next.js 16` · `React 19` · `TypeScript` · `Three.js` · moteur mathématique **sans dépendance** · **476 tests ✔**
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fmohamedahmedzahi-ai%2Fautolab)
 
@@ -44,8 +44,19 @@ périmètre des logiciels de TP type **D_Syn** (FT, correcteurs, courbes) et va 
   et QCM à **vérification automatique** — la valeur attendue est recalculée par le moteur
   avec les mêmes fonctions que les onglets. Progression sauvegardée, compte-rendu
   « papier » imprimable avec annexe de corrigés.
+- **Atelier Identification Bode** (le « 4 pts » du DS 2026) : retrouver la FTBO cachée
+  depuis son diagramme asymptotique — pentes → facteurs, cassures → constantes de temps,
+  ancrage BF → K, paliers de phase → multiplicités. Banque de 11 archétypes d'annales,
+  générateur aléatoire à graine reproductible, cible exacte DS 2026, tolérances d'examen
+  (±0,05 décade, ±1 dB), chrono « objectif 3 min » et série de scores.
+- **Mode Annales 2009-2026** : les 16 événements d'examen du recueil — chaque question
+  cite ses pages, charge son preset Studio (liens profonds) et garde son corrigé masqué
+  « Voir le corrigé ». Plan de bataille 90 min du DS 2026 (70 min capsuleuse / 15 min
+  identification / 5 min relecture) et fiche « à mémoriser » : kit du 2ᵉ ordre,
+  4 résultats canoniques, 2 identités de modélisation, pièges du recueil.
 - **Studio FTBO** : éditeur par briques du cours (K, 1/p, 1/(1+τp), 1+τp, 2ᵉ ordre, retard)
-  avec 8 presets sourcés, et un laboratoire 2ᵉ ordre interactif (presets de régimes).
+  avec 20 presets sourcés (dont 9 « Annales » chargeables par lien profond /studio?preset=…),
+  et un laboratoire 2ᵉ ordre interactif (presets de régimes).
 - Interface 100 % **française**, thème « dark lab ».
 
 ## Les 8 systèmes
@@ -83,12 +94,14 @@ npx serve out      # prévisualisation locale du build
 ## Tests
 
 ```bash
-npm test           # 315 PASS / 0 FAIL
+npm test           # 476 PASS / 0 FAIL
 ```
 
-6 suites (`scripts/*-tests.ts`) : moteur (55), systèmes (41), scènes 3D (49), correcteurs
-(49), étude complète (67), TP (54). Chaque valeur est recoupée avec les corrigés officiels
-du cours (K critique antenne = 12 166, D% = 9 % à A = 312,5, D% = 4,6 % à m = 0,7, …).
+9 suites (`scripts/*-tests.ts`) : moteur (64), systèmes (41), scènes 3D (49), correcteurs
+(67), étude complète (70), TP (54), reproduction des annales (32), atelier identification
+(36), mode annales (63). Chaque valeur est recoupée avec les corrigés officiels du cours
+et des annales 2009-2026 (K critique antenne = 12 166, D% = 9 % à A = 312,5, D% = 4,6 % à
+m = 0,7, K(mφ = 45°) = 6,7, k > 6, ω₂ = 17,8 rad/s, …).
 
 ## Déploiement gratuit
 
@@ -115,11 +128,11 @@ src/
 │  └─ studio.ts     # briques FTBO du cours + presets
 ├─ app/             # pages : accueil, labo, studio, systemes/[id], etude, tp/[id]
 └─ ...
-scripts/            # 6 suites de tests (npx tsx)
+scripts/            # 9 suites de tests (npx tsx)
 ```
 
 ## Crédits
 
 Cours d'Automatique Continue — **Pr. Chatti**, INSAT (Institut National des Sciences
 Appliquées et de Technologie, Tunis). Paramètres sourcés : TD et séries corrigés, DS et
-annales 2008-2026. Projet pédagogique étudiant, sans affiliation officielle.
+annales 2009-2026. Projet pédagogique étudiant, sans affiliation officielle.
