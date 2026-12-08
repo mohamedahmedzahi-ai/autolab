@@ -1,5 +1,5 @@
 /**
- * AutoLab — Générateur d'« étude complète » (ÉTAPE 6)
+ * AutoLab — Générateur d’« étude complète » (ÉTAPE 6)
  * 1 clic → l'étude structurée du système, façon DS corrigé :
  * modélisation (FTBO/FTBF/pôles), réponse indicielle et performances,
  * précision statique, stabilité (Routh + K critique), analyse harmonique
@@ -39,7 +39,7 @@ export interface EtudeKV {
   v: string;
 }
 
-/** Spécification de tracé — mappée telle quel sur le composant <Plot>. */
+/** Spécification de tracé — mappée telle quelle sur le composant <Plot>. */
 export interface EtudeSerie {
   pts: { x: number; y: number }[];
   color: string;
