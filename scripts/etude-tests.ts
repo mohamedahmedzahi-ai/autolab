@@ -298,6 +298,26 @@ console.log('— CORRECTEUR : aucun (panoplie du cours) —');
   check('section VI = panoplie symptôme → remède', allText(e).includes('Remède du cours'));
 }
 
+
+console.log('— RECETTE n°3 (Phase 2a) : lignes K(mφ = 45°) / K(mG = 10 dB) en section V —');
+{
+  // Studio : la FTBO des annales « marges » — les valeurs du corrigé doivent s'afficher
+  const G = TF.K(1).series(TF.integrator()).series(TF.firstOrder(1, 0.1)).series(TF.firstOrder(1, 0.05));
+  const e = genererEtude({ G, date: 'test' });
+  const v45 = kvRow(e, 'V', 'K(mφ = 45°) — cahier des charges (recette n°3)');
+  const v10 = kvRow(e, 'V', 'K(mG = 10 dB) — cahier des charges');
+  const numAfter = (s: string) => parseFloat(s.replace('×', '').split('(')[0].trim().replace(',', '.'));
+  check('Marges : la ligne K(mφ = 45°) affiche × 6,7 (corrigé)', approx(numAfter(v45), 6.7, 0.02), v45);
+  check('Marges : la ligne K(mG = 10 dB) affiche × 9,5 (corrigé)', approx(numAfter(v10), 9.49, 0.02), v10);
+  // Sur un système (antenne) : les lignes existent et sont exploitables
+  const eA = etudeSys(antenne, { ...antenne.defaults });
+  const v45A = kvRow(eA, 'V', 'K(mφ = 45°) — cahier des charges (recette n°3)');
+  const v10A = kvRow(eA, 'V', 'K(mG = 10 dB) — cahier des charges');
+  check('antenne : les deux lignes K(…) présentes (valeur ou « inatteignable »)',
+    (v45A.startsWith('×') || v45A === 'inatteignable') && (v10A.startsWith('×') || v10A === 'inatteignable'),
+    `${v45A} | ${v10A}`);
+}
+
 /* ================== récap ================== */
 console.log(`\n=== ${pass} PASS / ${fail} FAIL ===`);
 if (fail > 0) process.exit(1);
