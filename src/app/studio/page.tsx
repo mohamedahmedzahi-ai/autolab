@@ -6,7 +6,7 @@
  * 2ᵉ ordre, retard), puis : Bode exact + asymptotique, Nyquist, Black (abaque),
  * Routh interactif, réponses temporelles, précision.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { freqResponse, margins } from '@/lib/engine/freq';
 import { fmtC } from '@/lib/engine/complex';
 import {
@@ -46,6 +46,23 @@ export default function StudioPage() {
   const [tab, setTab] = useState<TabId>('bode');
   const [addType, setAddType] = useState<BriqueType>('pole1');
   const [corr, setCorr] = useState<CorrecteurState>({ structure: 'aucun', pidForm: 'mixte', gr: 1, ti: 1, td: 0.1, aPh: 4, tPh: 0.5 });
+
+  /* Liens profonds (page Annales) : /studio?preset=<id>&tab=<onglet> —
+     lu côté client uniquement (export statique, pas de useSearchParams). */
+  useEffect(() => {
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      const pid = sp.get('preset');
+      if (pid) {
+        const i = PRESETS.findIndex((p) => p.id === pid);
+        if (i >= 0) setBriques(presetBriques(PRESETS[i]));
+      }
+      const tb = sp.get('tab');
+      if (tb && TABS.some((t) => t.id === tb)) setTab(tb as TabId);
+    } catch {
+      /* aucun paramètre */
+    }
+  }, []);
 
   const G0 = useMemo(() => compose(briques), [briques]);
   // Correcteur (ÉTAPE 5) : les onglets travaillent sur C·G
@@ -319,7 +336,7 @@ function Param({
 function AideMemoire({ tab }: { tab: TabId }) {
   const items: Record<TabId, string[]> = {
     bode: [
-      'Briques : K → 0 dB / 0° ; K/p → −20 dB/déc, −90° ; K/(1+τp) → 0 dB puis −20 dB/déc après 1/τ (phase 0 → −90°) ; K/[p(1+τp)] → −20 puis −40 dB/déc ; 2ᵉ ordre → résonance si m < 0,707 : ω_r = ω₀√(1−2m²), |H(jω_r)| = K/2m.',
+      'Briques : K → 0 dB / 0° ; K/p → −20 dB/déc, −90° ; K/(1+τp) → 0 dB puis −20 dB/déc après 1/τ (phase 0 → −90°) ; K/[p(1+τp)] → −20 puis −40 dB/déc ; 2ᵉ ordre → résonance si m < 0,707 : ω_r = ω₀√(1−2m²), |H(jω_r)| = K/(2m√(1−m²)).',
       'Marge de phase : mφ = 180° + φ(ω_0dB), mesurée au croisement du 0 dB.',
       'Marge de gain : mG = −20·log|G(jω_−180°)|, mesurée au passage de −180°.',
       'Critère du revers : BF stable si, quand |G| = 1, la phase est supérieure à −180° (mφ > 0 et mG > 0).',
