@@ -292,10 +292,10 @@ console.log('— K critique (classe 1 : intégrateur) —');
   check('stable à K = 2,9, instable à K = 3,1', isStableWithK(g2, 2.9) && !isStableWithK(g2, 3.1));
 }
 
-console.log('— Systèmes raides (capsuleuse : pôles −9 717 / −152 rad/s) —');
+console.log('— Systèmes raides (capsuleuse : pôles ≈ −9 706 / −153 rad/s) —');
 {
   // FTBO capsuleuse (9 juillet 2020) : Ka·Rr·G/p, G = Kc/(LJp²+(RJ+Lf)p+(Rf+KeKc))
-  const R = 1, L = 0.1e-3, Kc = 4, J = 1.4e-4, f = 3.15e-3, Ke = 0.01, Ka = 20, Rr = 0.2;
+  const R = 1, L = 0.1e-3, Kc = 4, J = 1.4e-4, f = 3.15e-5, Ke = 0.01, Ka = 20, Rr = 0.2;
   const G = new TF([Ka * Rr * Kc], [R * f + Ke * Kc, R * J + L * f, L * J]).series(
     TF.integrator(),
   );

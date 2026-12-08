@@ -3,8 +3,9 @@
  * Source : Examen du 9 juillet 2020, P1 — « Problèmes Automatique (DS&Exams) ».
  * Données attestées : 4 équations MCC (u = R·i + L·di/dt + E ; E = Ke·ω ; C = Kc·i ;
  * J·dω/dt = C − f·ω) avec R = 1 Ω ; L = 0,1 mH ; Kc = 4 ; J = 1,4·10⁻⁴ ;
- * f = 3,15·10⁻³ ; Ke = 0,01 ; asservissement de position (Ka = 20, Rr = 0,2, K = 1).
- * Chaîne de référence : G(p) ≈ (1/Ke)/[(1+T₁p)(1+T₂p)] — pôles réels −318 / −9 703 rad/s.
+ * f = 3,15·10⁻⁵ (copie 2020/2026B — la copie 2024 porte 10⁻³) ; Ke = 0,01 ; asservissement de position (Ka = 20, Rr = 0,2, K = 1).
+ * Chaîne de référence : G(p) ≈ (1/Ke)/[(1+T₁p)(1+T₂p)] — pôles réels ≈ −295 / −9 706 rad/s
+ * (corrigé officiel : gain 100, ωn ≈ 1 690 rad/s, ζ ≈ 2,96 ; boucle : ωc ≈ 286 rad/s, mφ ≈ 44°).
  * NB : la chaîne de position est reconstruite depuis l'énoncé (Ka·K·Rr·G/p) — la
  * structure « ampli × capteur × moteur + intégrateur » est celle du sujet.
  */
@@ -25,7 +26,7 @@ export const capsuleuse: SysModule = {
     "La capsuleuse ferme les bocaux grâce à un motoréducteur (croix de Malte). Le sujet pose les 4 équations du moteur CC : " +
       "u = R·i + L·di/dt + E (induit) ; E = Ke·ω (f.é.m.) ; C = Kc·i (couple) ; J·dω/dt = C − f·ω (mécanique).",
     "On en tire G(p) = Ω/U = Kc/(L·J·p² + (R·J + L·f)·p + (R·f + Ke·Kc)) ≈ (1/Ke)/[(1+T₁·p)(1+T₂·p)] " +
-      "— un 2ᵉ ordre très amorti (pôles réels −318 et −9 703 rad/s, gain statique ≈ 92,6).",
+      "— un 2ᵉ ordre très amorti (pôles réels ≈ −295 et −9 706 rad/s, gain statique ≈ 100 : les valeurs du corrigé, gain 100 / ωn ≈ 1 690 rad/s / ζ ≈ 2,96).",
     "L'asservissement de position ajoute l'amplificateur Ka = 20, le capteur Rr = 0,2 et le gain K = 1, " +
       "avec l'intégrateur 1/p pour passer de la vitesse à la position (classe 1).",
   ],
@@ -55,8 +56,8 @@ export const capsuleuse: SysModule = {
   defaults: { Ka: 20, Rr: 0.2 },
   presets: [
     {
-      label: 'Ka = 20 — données du DS',
-      note: 'Chaîne du sujet : FTBO = 20·1·0,2·G/p = 4·G/p — lire ωc, mφ, εp/εv dans les onglets (questions du DS).',
+      label: 'Ka = 20 — données du DS (corrigé officiel)',
+      note: 'Chaîne du sujet : FTBO = 20·1·0,2·G/p = 4·G/p — gain moteur ≈ 100, ωn ≈ 1 690 rad/s, ζ ≈ 2,96, boucle ωc ≈ 286 rad/s, mφ ≈ 44°, Kv ≈ 400. ⚠ L’exposant de f varie selon les copies (10⁻⁵ en 2020/2026B, 10⁻³ en 2024, 10⁻² en 2026A probablement mal lu) — vérifier sur sa copie ; l’app suit le corrigé officiel (10⁻⁵).',
       values: { Ka: 20, Rr: 0.2 },
     },
     {
@@ -77,7 +78,8 @@ export const capsuleuse: SysModule = {
       L = 1e-4,
       Kc = 4,
       J = 1.4e-4,
-      f = 3.15e-3,
+      f = 3.15e-5, // copie 2020 / 2026B : le corrigé officiel (gain 100, ωn 1690, ζ 2,96, ωc 286, mφ 44°)
+      // correspond à 10⁻⁵ ; la copie 2024 porte 3,15·10⁻³ (gain 92,7, ωn 1756 — ζ bouge à peine)
       Ke = 0.01;
 
     // G(p) = Kc/(L·J·p² + (R·J + L·f)·p + (R·f + Ke·Kc))

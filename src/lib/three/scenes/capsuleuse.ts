@@ -135,7 +135,7 @@ export const capsuleuseScene: SceneSpec = {
   outUnit: 'rad',
   legend: [
     "Marque cyan = position réelle du tapis ((θ·R) mod L) · marque ambrée = position objectif ((θc·R) mod L), où le portique de fermeture se place.",
-    "La poulie motrice tourne de θ : modèle MCC complet du sujet (pôles réels −318 et −9 703 rad/s, gain statique 92,6).",
+    "La poulie motrice tourne de θ : modèle MCC complet du sujet (pôles réels ≈ −295 et −9 706 rad/s, gain statique ≈ 100 — corrigé officiel).",
     "Quand la marque cyan arrive sur l'ambre (ε ≈ 0), la tête tamponne le bocal (vert = bouclage réussi).",
   ],
   playDuration: 7,
