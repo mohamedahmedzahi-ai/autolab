@@ -10,7 +10,7 @@
  * (mêmes formules que le cours de Pr. Chatti) — aucune valeur figée.
  */
 import { TF } from './engine/tf';
-import { freqResponse, bodeAsymptotic, margins, unwrapDeg } from './engine/freq';
+import { freqResponse, bodeAsymptotic, margins, unwrapDeg, solveKFor } from './engine/freq';
 import type { FreqPoint, Margins } from './engine/freq';
 import { routhTable, closedLoopDen, criticalK } from './engine/routh';
 import { simulateStep, metrics2nd } from './engine/time';
@@ -39,7 +39,7 @@ export interface EtudeKV {
   v: string;
 }
 
-/** Spécification de tracé — mappée telle quelle sur le composant <Plot>. */
+/** Spécification de tracé — mappée telle quel sur le composant <Plot>. */
 export interface EtudeSerie {
   pts: { x: number; y: number }[];
   color: string;
@@ -661,6 +661,18 @@ export function genererEtude(o: EtudeOptions): Etude {
       { k: 'Marge de gain mG = −20·log|G(jω_−180°)|', v: db(marg.mGDdB, 1) },
       { k: 'Pulsation de passage à −180°', v: marg.wPhase === null ? '—' : `${n(marg.wPhase, 3)} rad/s` },
     ];
+    // Recette n°3 des annales : K à rebours (mφ = 45°, mG = 10 dB) — la question
+    // récurrente « déterminer K pour … » (2018/2020/2023) résolue par le moteur.
+    const k45 = solveKFor(G, 'mphi', 45, { iters: 22, nGrid: 1000 });
+    const kMg10 = solveKFor(G, 'mg', 10, { iters: 22, nGrid: 1000 });
+    rowsV.push({
+      k: 'K(mφ = 45°) — cahier des charges (recette n°3)',
+      v: k45 === null ? 'inatteignable' : `× ${n(k45, 2)} (multiplicateur du gain de boucle)`,
+    });
+    rowsV.push({
+      k: 'K(mG = 10 dB) — cahier des charges',
+      v: kMg10 === null ? 'inatteignable' : `× ${n(kMg10, 2)} (multiplicateur du gain de boucle)`,
+    });
     if (res) {
       rowsV.push({ k: 'Résonance (m < 0,707)', v: `ω_r = ${n(res.wr, 2)} rad/s · |G(jω_r)| = K/2m = ${n(res.mod, 2)}` });
     } else {
