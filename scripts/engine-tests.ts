@@ -17,7 +17,7 @@ import {
   impulseResponse,
   ramp1st,
 } from '../src/lib/engine/time';
-import { freqResponse, margins, bodeAsymptotic } from '../src/lib/engine/freq';
+import { freqResponse, margins, bodeAsymptotic, solveKFor } from '../src/lib/engine/freq';
 import { routhTable, criticalK, isStableWithK } from '../src/lib/engine/routh';
 import { erreurTable } from '../src/lib/engine/errors';
 import { blackAbaque, toBlack } from '../src/lib/engine/black';
@@ -308,6 +308,35 @@ console.log('— Systèmes raides (capsuleuse : pôles ≈ −9 706 / −153 rad
   check('capsuleuse FTBF : valeur finale = 1 (εp = 0)', approx(fin, 1, 5e-3), `final ${fin.toFixed(4)}`);
   const yd = simulateStep(T, 1, 1600, 12); // consigne θc = 12 rad
   check('capsuleuse FTBF : échelon 12 rad → 12 rad', approx(yd[yd.length - 1].y, 12, 0.06), `final ${yd[yd.length - 1].y.toFixed(3)}`);
+}
+
+
+console.log('— Solveur K à rebours (recette n°3 des annales — Phase 2a) —');
+{
+  // Les trois FTBO des annales
+  const Gm = TF.K(1).series(TF.integrator()).series(TF.firstOrder(1, 0.1)).series(TF.firstOrder(1, 0.05)); // 1/[p(1+0,1p)(1+0,05p)]
+  const G3 = TF.K(1).series(new TF([1], [2, 2, 1])).series(TF.integrator()); // 1/[p(p²+2p+2)]
+  const Gd = TF.K(1).series(TF.integrator()).series(TF.firstOrder(1, 0.5)); // 1/[p(1+0,5p)]
+
+  const k45 = solveKFor(Gm, 'mphi', 45);
+  check('Marges : K(mφ = 45°) ≈ 6,7 (corrigé 2018/2020/2023)', k45 !== null && approx(k45, 6.7, 0.02), `obtenu ${k45}`);
+  const k10 = solveKFor(Gm, 'mg', 10);
+  check('Marges : K(mG = 10 dB) ≈ 9,49 (corrigé)', k10 !== null && approx(k10, 9.49, 0.02), `obtenu ${k10}`);
+  if (k45 !== null) {
+    const m = margins(TF.K(k45).series(Gm), 1e-3, 1e5, 8000);
+    check('auto-vérification : mφ(K45) = 45,0°', m.mPhiDeg !== null && approx(m.mPhiDeg, 45, 5e-3), `obtenu ${m.mPhiDeg}`);
+  }
+  const k12 = solveKFor(G3, 'mg', 12);
+  check('3ᵉ ordre : k(mG = 12 dB) ≈ 1 = ab/4 (corrigé 2016/2017/2019)', k12 !== null && approx(k12, 1, 0.02), `obtenu ${k12}`);
+  // D% : BF de K·Gd = K/(0,5p²+p+K) ⟹ m = 1/√(2K) ; D% 20 ⟹ m = 0,456 ⟹ K = 2,40
+  const kd = solveKFor(Gd, 'd', 20);
+  check('1/[p(1+0,5p)] : K(D% = 20 %) ≈ 2,41 (m = 0,456)', kd !== null && approx(kd, 2.405, 0.02), `obtenu ${kd}`);
+  const kd95 = solveKFor(Gd, 'd', 9.5);
+  check('1/[p(1+0,5p)] : K(D% = 9,5 %) ≈ 1,39 (m = 0,60)', kd95 !== null && approx(kd95, 1.389, 0.02), `obtenu ${kd95}`);
+  // cahiers inatteignables
+  check('1ᵉʳ ordre : mφ = 45° inatteignable → null', solveKFor(TF.firstOrder(2, 0.5), 'mphi', 45) === null);
+  check('2 pôles réels : mG = 10 dB inatteignable (phase ≠ −180°) → null', solveKFor(TF.firstOrder(1, 1).series(TF.firstOrder(1, 2)), 'mg', 10) === null);
+  check('goal invalide → null', solveKFor(Gm, 'mphi', 0) === null && solveKFor(Gm, 'd', 150) === null);
 }
 
 console.log(`\n=== ${pass} PASS / ${fail} FAIL ===`);
