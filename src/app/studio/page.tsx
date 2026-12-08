@@ -65,6 +65,25 @@ export default function StudioPage() {
   const add = () => setBriques((bs) => [...bs, newBrique(addType)]);
   const loadPreset = (idx: number) => setBriques(presetBriques(PRESETS[idx]));
 
+  /* Recette n°3 — appliquer un multiplicateur de gain (K résolu à rebours) :
+     la brique gain devient K_brique × k — la FTBO devient k·G(p) ;
+     correcteur réinitialisé SAUF pendant la recette de l'avance (gain PUIS C(p)). */
+  const applyGainMult = (k: number, keepStructure = false) => {
+    setBriques((bs) => {
+      const i = bs.findIndex((b) => b.type === 'gain');
+      if (i >= 0) return bs.map((b, j) => (j === i ? { ...b, K: Math.max(0.01, (b.K ?? 1) * k) } : b));
+      return [{ ...newBrique('gain'), K: Math.max(0.01, k) }, ...bs];
+    });
+    if (!keepStructure) setCorr((c) => ({ ...c, structure: 'aucun' }));
+  };
+
+  /* Recette n°7 — charger l'exercice d'avance de phase du DS (2010/2016/2019). */
+  const loadDsAvance = () => {
+    const i = PRESETS.findIndex((p) => p.label.startsWith('Annales — Avance'));
+    if (i >= 0) loadPreset(i);
+    setCorr((c) => ({ ...c, structure: 'avance', aPh: 10, tPh: 0.05 }));
+  };
+
   const tabProps = { G, freq, marg, wMin, wMax };
 
   return (
@@ -222,7 +241,9 @@ export default function StudioPage() {
             ))}
           </div>
 
-          {tab === 'correcteur' && <CorrecteurTab G={G0} corr={corr} setCorr={setCorr} />}
+          {tab === 'correcteur' && (
+            <CorrecteurTab G={G0} corr={corr} setCorr={setCorr} onApplyGain={applyGainMult} onLoadDsAvance={loadDsAvance} />
+          )}
           {tab === 'bode' && <BodeTab {...tabProps} />}
           {tab === 'nyquist' && <NyquistTab {...tabProps} />}
           {tab === 'black' && <BlackTab {...tabProps} />}
@@ -333,6 +354,8 @@ function AideMemoire({ tab }: { tab: TabId }) {
       'Compensation : Ti = τ du pôle dominant — le zéro du PI annule le pôle le plus lent (TD n°4 Ex2 : Ti = 1, K₂ = 11,31).',
       'Placement de pôles : identifier D(p) corrigé à p² + 2mω₀·p + ω₀² (cahier : pôles doubles à −5 → kp = 8,8, Ti = 0,35).',
       'mφ imposée : arg G(jω₀) = −180° + mφ ⟹ ω₀, puis |k·G(jω₀)| = 1 ⟹ k (TD n°4 Ex1 : k = 0,75).',
+      'Recette n°3 (annales 2018/2020/2023) : K à rebours — le solveur « Synthèse du gain » donne directement K(mφ = 45°) = 6,7 et K(MG = 10 dB) = 9,5 sur le preset Marges.',
+      'Recette n°7 (annales 2010/2016/2019) : avance guidée — εv ⟹ K = 20 ; compenser le pôle à 1/2 (aT = τ) ; T = 1/(4m²·Kv) = 0,05 ; a = aT/T = 10 (structure « Avance φ »).',
     ],
     precision: [
       'Classe α = nombre d\u2019intégrations de la FTBO (pôles en 0).',
