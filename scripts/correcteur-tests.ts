@@ -24,6 +24,9 @@ import {
   placementPD,
   avancePhimax,
   avanceWmax,
+  avanceFromPhi,
+  syntheseAvance,
+  kvOf,
 } from '../src/lib/engine/correcteur';
 
 let pass = 0;
@@ -312,6 +315,42 @@ const rad = (x: number) => (x * Math.PI) / 180;
   const ps = T.poles;
   const m = -ps[0].re / Math.hypot(ps[0].re, ps[0].im);
   check('PV corrigé officiel : k = 4,64 → m ≈ 0,5 (D ≈ 16 %)', approx(m, 0.456, 0.1), `m=${m.toFixed(3)}`);
+}
+
+
+/* ===== Recette n°7 (Phase 2b) : synthèse guidée de l'avance de phase — DS 2010/2016/2019 ===== */
+{
+  console.log('— Recette DS : G = 20/[p(p+2)], εv ≤ 0,1, m = √2/2 —');
+  const G = TF.K(10).series(TF.integrator()).series(TF.firstOrder(1, 0.5)); // 10/[p(1+0,5p)] = 20/[p(p+2)]
+  const r = syntheseAvance(G, { evCible: 0.1, mCible: Math.SQRT1_2 });
+  if (r === null) {
+    check('syntheseAvance ne doit pas retourner null ici', false);
+  } else {
+    check('étape 1 : Kv = K/2 = 10 ⟹ K = 20 (εv = 0,1)', r.kv !== null && approx(r.kv, 10, 1e-6), `Kv=${r.kv}`);
+    check('étape 1 : εv = 1/Kv = 0,1 ≤ cahier ⟹ ×1', r.ev !== null && approx(r.ev, 0.1, 1e-6) && r.kMult === 1);
+    check('étape 2 : compenser le pôle à 1/2 ⟹ aT = τ = 0,5 s', r.aT !== null && approx(r.aT, 0.5, 1e-6), `aT=${r.aT}`);
+    check('étape 2 : le pôle compensé est −2 rad/s', r.poleComp !== null && approx(r.poleComp, -2, 1e-6), `pôle=${r.poleComp}`);
+    check('étape 3 : éligible à l’identification 2ᵉ ordre (Kv/[p(1+Tp)])', r.eligibleIdentification);
+    check('étape 3 : T = 1/(4m²·Kv) = 0,05 s (corrigé)', r.t !== null && approx(r.t, 0.05, 0.01), `T=${r.t}`);
+    check('étape 4 : a = aT/T = 10 (corrigé)', r.a !== null && approx(r.a, 10, 0.01), `a=${r.a}`);
+    check('étape 5 : ωc(K = 20) ≈ 4,25 rad/s (corrigé)', r.wc !== null && approx(r.wc, 4.25, 0.02), `ωc=${r.wc}`);
+    check('étape 5 : mφ avant ≈ 25,2°', r.mphiAvant !== null && approx(r.mphiAvant, 25.2, 0.03), `mφ=${r.mphiAvant}`);
+    check('étape 5 : mφ après ≈ 65° (l’avance rattrape)', r.mphiApres !== null && approx(r.mphiApres, 65, 0.06), `mφ=${r.mphiApres}`);
+    check('étape 5 : FTBF dominante m = √2/2 (corrigé)', r.bfM !== null && approx(r.bfM, Math.SQRT1_2, 0.01), `m=${r.bfM}`);
+    check('étape 5 : FTBF ω₀ = √200 ≈ 14,1 rad/s', r.bfW0 !== null && approx(r.bfW0, Math.sqrt(200), 0.01), `ω₀=${r.bfW0}`);
+    check('formule du cours : φmax = 45 − 25,2 + 5 ≈ 24,8° ⟹ a = 2,45', r.phiMax !== null && approx(r.phiMax, 24.8, 0.04) && r.aFormule !== null && approx(r.aFormule, 2.45, 0.04), `φmax=${r.phiMax}, a=${r.aFormule}`);
+  }
+  // cas non éligible : 3 pôles ⟹ identification refusée, formule disponible
+  const Gm = TF.K(1).series(TF.integrator()).series(TF.firstOrder(1, 0.1)).series(TF.firstOrder(1, 0.05));
+  const rM = syntheseAvance(Gm, { evCible: 0.1 });
+  check('Marges (3 pôles) : non éligible identification', rM !== null && !rM.eligibleIdentification && rM.a === null);
+  check('Marges : aFormule > 1 disponible', rM !== null && rM.aFormule !== null && rM.aFormule > 1, `a=${rM?.aFormule}`);
+  // classe 0 : Kv non défini
+  check('kvOf(classe 0) = null', kvOf(TF.firstOrder(2, 0.5)) === null);
+  // avanceFromPhi : arcsin inverse de avancePhimax
+  check('avanceFromPhi(30°) = 3 et avancePhimax(3) = 30°', approx(avanceFromPhi(30), 3, 1e-9) && approx(avancePhimax(3), 30, 1e-9));
+  // retard pur : recette refusée
+  check('retard pur : syntheseAvance → null', syntheseAvance(TF.firstOrder(1, 0.5).series(TF.delayTF(0.3))) === null);
 }
 
 console.log(`\n=== ${pass} PASS / ${fail} FAIL ===`);
