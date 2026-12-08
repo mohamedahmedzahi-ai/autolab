@@ -5,9 +5,10 @@
  * d'examen concernée. Exécuter : npx tsx scripts/repro-annales.ts
  */
 import { TF } from '../src/lib/engine/tf';
-import { margins } from '../src/lib/engine/freq';
+import { margins, solveKFor } from '../src/lib/engine/freq';
 import { criticalK } from '../src/lib/engine/routh';
 import { simulateStep, metrics2nd } from '../src/lib/engine/time';
+import { syntheseAvance } from '../src/lib/engine/correcteur';
 import { capsuleuse } from '../src/lib/systems/capsuleuse';
 import { PRESETS, presetBriques, compose } from '../src/lib/studio';
 
@@ -30,28 +31,9 @@ function presetTF(labelPrefix: string) {
   if (!p) throw new Error(`preset introuvable : ${labelPrefix}`);
   return compose(presetBriques(p));
 }
-/** K tel que la marge demandée atteigne la cible (bissection sur le gain).
- *  target et goal dans la même convention (ex. mφ en ° ; mG en dB). */
-function solveK(G: TF, target: (m: ReturnType<typeof margins>) => number | null, goal: number): number | null {
-  const val = (k: number) => {
-    const m = margins(TF.K(k).series(G), 1e-4, 1e5, 8000);
-    const v = target(m);
-    // hors plage (pas de croisement 0 dB / pas de passage à −180°) : la marge a « disparu »
-    return v === null ? (k > 1 ? goal + 100 : goal - 100) : v;
-  };
-  let lo = 0.01;
-  let hi = 1e4;
-  const vLo = val(lo);
-  const vHi = val(hi);
-  if ((vLo - goal) * (vHi - goal) > 0) return null;
-  for (let i = 0; i < 80; i++) {
-    const mid = Math.sqrt(lo * hi); // géométrique : K balaye des décades
-    const v = val(mid);
-    if ((vLo < goal ? v < goal : v > goal)) lo = mid;
-    else hi = mid;
-  }
-  return Math.sqrt(lo * hi);
-}
+/** Depuis la Phase 2a, le solveur K des annales est la fonction moteur
+ *  `solveKFor` (freq.ts) : ces vérifications testent directement l'outil
+ *  livré à l'étudiant dans l'onglet Correcteur (« Synthèse du gain »). */
 
 console.log('— CAPSULEUSE (DS 9 juillet 2020 / 2024 / 2026 : 16 pts) —');
 {
@@ -77,9 +59,9 @@ console.log('— MARGES : K/[p(1+0,1p)(1+0,05p)] (2018/2020/2023) —');
   const G = presetTF('Annales — Marges');
   const kc = criticalK(G);
   check('Routh ⟹ K critique = 30', kc !== null && approx(kc, 30, 0.01), String(kc));
-  const k45 = solveK(G, (m) => m.mPhiDeg, 45);
+  const k45 = solveKFor(G, 'mphi', 45);
   check('K(mφ = 45°) ≈ 6,7', k45 !== null && approx(k45, 6.7, 0.03), String(k45));
-  const kMG = solveK(G, (m) => m.mGDdB, 10);
+  const kMG = solveKFor(G, 'mg', 10);
   check('K(MG = 10 dB) ≈ 9,5 (le « 5,5 » manuscrit est une erreur d’arithmétique)', kMG !== null && approx(kMG, 9.49, 0.03), String(kMG));
 }
 
@@ -90,6 +72,12 @@ console.log('— AVANCE DE PHASE : K/[p(p+2)] (2010/2016/2019) —');
   check('K = 20 ⟹ Kv = K/2 = 10 ⟹ εv = 0,1 (cahier)', approx(Gv.dcGain, 10, 1e-6), `Kv = ${Gv.dcGain}`);
   const m = margins(G, 0.05, 500, 8000);
   check('ωc(K = 20) ≈ 4,25 rad/s (corrigé)', m.wGain !== null && approx(m.wGain, 4.25, 0.02), String(m.wGain));
+  // Phase 2b : la recette guidée (5 étapes) doit reproduire le corrigé complet
+  const rec = syntheseAvance(G, { evCible: 0.1, mCible: Math.SQRT1_2 });
+  check('recette : aT = τ = 0,5 (« compenser le pôle à 1/2 »)', rec !== null && rec.aT !== null && approx(rec.aT, 0.5, 1e-9), String(rec?.aT));
+  check('recette : T = 1/(4m²·Kv) = 0,05 (corrigé)', rec !== null && rec.t !== null && approx(rec.t, 0.05, 0.01), String(rec?.t));
+  check('recette : a = aT/T = 10 (corrigé)', rec !== null && rec.a !== null && approx(rec.a, 10, 0.01), String(rec?.a));
+  check('recette : BF dominante m = √2/2 (corrigé)', rec !== null && rec.bfM !== null && approx(rec.bfM, Math.SQRT1_2, 0.01), String(rec?.bfM));
 }
 
 console.log('— 3ᵉ ORDRE : K/[p(p²+2p+2)] (2016/2017/2019) —');
@@ -97,7 +85,7 @@ console.log('— 3ᵉ ORDRE : K/[p(p²+2p+2)] (2016/2017/2019) —');
   const G0 = TF.K(1).series(new TF([1], [2, 2, 1])).series(TF.integrator()); // 1/[p(p²+2p+2)] : a=2, b=2
   const kc = criticalK(G0);
   check('Routh ⟹ k critique = ab = 4', kc !== null && approx(kc, 4, 0.01), String(kc));
-  const kMG = solveK(G0, (m) => m.mGDdB, 12);
+  const kMG = solveKFor(G0, 'mg', 12);
   check('MG = 12 dB ⟹ k = ab/4 = 1 (corrigé)', kMG !== null && approx(kMG, 1, 0.03), String(kMG));
 }
 
