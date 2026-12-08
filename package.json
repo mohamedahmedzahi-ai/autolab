@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "tsx scripts/engine-tests.ts && tsx scripts/system-tests.ts && tsx scripts/scene-tests.ts && tsx scripts/correcteur-tests.ts && tsx scripts/etude-tests.ts && tsx scripts/tp-tests.ts && tsx scripts/repro-annales.ts && tsx scripts/identification-tests.ts"
+    "test": "tsx scripts/engine-tests.ts && tsx scripts/system-tests.ts && tsx scripts/scene-tests.ts && tsx scripts/correcteur-tests.ts && tsx scripts/etude-tests.ts && tsx scripts/tp-tests.ts && tsx scripts/repro-annales.ts && tsx scripts/identification-tests.ts && tsx scripts/annales-tests.ts"
   },
   "dependencies": {
     "@types/three": "^0.187.0",

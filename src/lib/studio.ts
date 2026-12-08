@@ -106,6 +106,8 @@ export function fmt(x: number, d = 2): string {
 
 /** Presets — les briques canoniques du cours + cas d'école. */
 export interface Preset {
+  /** Identifiant stable pour les liens profonds (/studio?preset=…). */
+  id?: string;
   label: string;
   briques: Array<Partial<Brique> & { type: BriqueType }>;
   note?: string;
@@ -169,21 +171,25 @@ export const PRESETS: Preset[] = [
   },
   /* -------- Annales INSAT 2009-2026 (banque de paramètres vérifiée) -------- */
   {
+    id: 'marges',
     label: 'Annales — Marges : K/[p(1+0,1p)(1+0,05p)] (2018/2020/2023)',
     briques: [{ type: 'gain', K: 1 }, { type: 'int' }, { type: 'pole1', tau: 0.1 }, { type: 'pole1', tau: 0.05 }],
     note: 'Le « 3 pôles » des DS marges : Routh ⟹ 0 < K < 30 ; K(mφ = 45°) ≈ 6,7 ; K(MG = 10 dB) ≈ 9,5 — balayer K avec la brique gain (translation verticale du Bode).',
   },
   {
+    id: 'avance',
     label: 'Annales — Avance de phase : K/[p(p+2)] (2010/2016/2019)',
     briques: [{ type: 'gain', K: 10 }, { type: 'int' }, { type: 'pole1', tau: 0.5 }],
     note: 'K = 20 réglé (gain = K/2) : Kv = K/2 ⟹ εv = 2/K ≤ 0,1. Puis avance C(p) = (1+aTp)/(1+Tp) : compensation aT = 1/2, a = 10, T = 0,05 ⟹ m = √2/2, ω₀ = 4,25 rad/s (onglet Correcteur, structure « avance »).',
   },
   {
+    id: 'troisieme',
     label: 'Annales — 3ᵉ ordre : K/[p(p²+2p+2)] (2016/2017/2019)',
     briques: [{ type: 'gain', K: 0.5 }, { type: 'int' }, { type: 'pole2', m: Math.SQRT1_2, w0: Math.SQRT2 }],
     note: 'p²+2p+2 = 2·(1+2mp/ω₀+p²/ω₀²) avec m = √2/2, ω₀ = √2 — ici K = 1 (gain = K/2). Routh ⟹ 0 < k < ab = 4 ; MG = 12 dB ⟹ k = ab/4 = 1 ; cas limite k = ab ⟹ oscillation à ω = √b = √2 rad/s.',
   },
   {
+    id: 'stabilisation',
     label: 'Annales — Stabilisation : (1+p)/[p(p−1)(p+3)] (2013/2016/2017/2019)',
     briques: [
       { type: 'gain', K: -1 / 3 },
@@ -195,11 +201,13 @@ export const PRESETS: Preset[] = [
     note: 'FTBO exacte du DS : pôle instable en boucle ouverte (p = +1 ⟹ τ = −1, saisir la valeur au clavier) — Routh sur la BF ⟹ k > 6. Balayer k via la brique gain : k = −3·K (k = 7 ⟹ K = −2,33). Vérifier : k = 5,9 instable, k = 6,1 stable.',
   },
   {
+    id: 'nyquist',
     label: 'Annales — Nyquist : k/[p(1+20p)²] (2010)',
     briques: [{ type: 'gain', K: 0.08 }, { type: 'int' }, { type: 'pole1', tau: 20 }, { type: 'pole1', tau: 20 }],
     note: 'k = 0,08, τ = 20 s (saisir τ au clavier, hors glissière) : le lieu de Nyquist (onglet dédié) traverse l’axe réel — lire le point de croisement et la distance au point critique −1 ; le DS demande le réglage Gr = 0,4.',
   },
   {
+    id: 'identification',
     label: 'Annales — Identification : 10(1+4p)/[p(1+5p)(1+p)²] (2016→2026)',
     briques: [
       { type: 'gain', K: 10 },
@@ -212,14 +220,22 @@ export const PRESETS: Preset[] = [
     note: 'La cible de l’exercice d’identification Bode (2016/2017/2018/2019 et DS 2026, 4 pts) : cassures à 1/5, 1/4 et 1 rad/s ; pentes −1, −2, −1 puis −3 dB/déc ; paliers de phase −π/2, −π, −3π/2. S’entraîner en aveugle : lire le Bode de l’onglet, retrouver la FTBO, puis comparer.',
   },
   {
+    id: 'regul',
     label: 'Annales — Régul. vitesse : 10K/[(1+0,001p)(1+0,02p)] (2009-2024)',
     briques: [{ type: 'gain', K: 10 }, { type: 'pole1', tau: 0.001 }, { type: 'pole1', tau: 0.02 }],
     note: 'Moteur 10/[(1+0,001p)(1+0,02p)] + ampli 10 + tachy 0,1 ⟹ FTBO = 10K/[(1+0,001p)(1+0,02p)] (ici K = 1 ; saisir τ au clavier). Classe 0 : écart statique = Ω₀/(1+10K) ; K(m = 0,7) = 1,025 (balayer K = gain/10).',
   },
   {
+    id: 'nacelle',
     label: 'Annales — Nacelle 2ᵉ ordre : ωn = 60, m = 0,6 (contrôle 2013)',
     briques: [{ type: 'gain', K: 1 }, { type: 'pole2', m: 0.6, w0: 60 }],
     note: 'Contrôle 2013 : nacelle K = 1, ωn = 60 rad/s, m = 0,6 (ω₀ au clavier, hors glissière) ; échelon de consigne 5° ⟹ D% = e^(−πm/√(1−m²)) = 9,5 % — vérifier dans l’étude complète (section II).',
+  },
+  {
+    id: 'h50',
+    label: 'Annales — Marges : H = 50/(50+15p+p²) (2009/2013)',
+    briques: [{ type: 'gain', K: 1 }, { type: 'pole2', m: 15 / (2 * Math.sqrt(50)), w0: Math.sqrt(50) }],
+    note: 'H(p) = 50/(p²+15p+50) — pôles réels −5 et −10 s⁻¹ (m > 1 : apériodique). FTBO = C·H : balayer C (brique gain). ω₂ (phase à −135°) = 17,8 rad/s ; |H(jω₂)| = −17,6 dB ⟹ C(mφ = 45°) ≈ 7,6 ; écart statique εp = 1/(1+C).',
   },
 ];
 
