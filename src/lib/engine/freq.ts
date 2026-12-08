@@ -6,6 +6,7 @@
  */
 import { TF } from './tf';
 import { C, cx, cAbs, cArg } from './complex';
+import { simulateStep } from './time';
 
 export interface FreqPoint {
   w: number;
@@ -212,4 +213,110 @@ export function margins(tf: TF, wMin = 1e-3, wMax = 1e4, n = 6000): Margins {
     }
   }
   return { mPhiDeg, mGDdB, wGain, wPhase };
+}
+
+// ---------- Solveur « K à rebours » (recette n°3 des annales) ----------
+
+/** Cible du cahier des charges pour le solveur de gain. */
+export type KSolveTarget = 'mphi' | 'mg' | 'd';
+
+/** D% mesuré sur la FTBF (échelon unitaire) — 1e6 si la boucle est instable.
+ *  (même mesure que correcteur.ts / overshootPct — dupliquée ici car freq.ts
+ *  ne peut pas importer correcteur.ts sans cycle : correcteur → freq). */
+function overshootOf(T: TF): number {
+  const poles = T.poles;
+  if (poles.some((p) => p.re >= -1e-9)) return 1e6; // instable ⟹ dépassement « infini »
+  const taus = poles.filter((p) => p.re < -1e-9).map((p) => 1 / Math.abs(p.re));
+  const tauDom = taus.length ? Math.max(...taus) : 1;
+  // premier dépassement des pôles complexes : t_peak = π/ω_d (hors de 5·τ si m faible)
+  // + 4/|Re| pour laisser l'enveloppe retomber (yFinal fidèle)
+  const oscs = poles.filter((p) => Math.abs(p.im) > 1e-9 && p.re < -1e-9);
+  const tMaxOsc = oscs.length
+    ? Math.max(...oscs.map((p) => Math.PI / Math.abs(p.im) + 4 / Math.abs(p.re)))
+    : 0;
+  const tMax = Math.min(Math.max(5 * tauDom, tMaxOsc, 0.5), 400);
+  const pts = simulateStep(T, tMax, 900, 1);
+  const yFinal = pts[pts.length - 1].y;
+  let yMax = -Infinity;
+  for (const p of pts) if (p.y > yMax) yMax = p.y;
+  if (Math.abs(yFinal) < 1e-9) return yMax > 1e-6 ? 1e6 : 0;
+  return yMax > yFinal ? ((yMax - yFinal) / Math.abs(yFinal)) * 100 : 0;
+}
+
+export interface KSolveOptions {
+  /** Itérations de bissection géométrique (défaut 30 ⟹ précision ≪ 0,1 %). */
+  iters?: number;
+  /** Résolution de la grille de marges (défaut 1400 points). */
+  nGrid?: number;
+}
+
+/**
+ * Recette n°3 des annales (2018/2020/2023 : « déterminer K pour mφ = 45° »,
+ * « MG = 10 dB » ; 2016/2017/2019 : « k = ab/4 ») — résoudre le gain à rebours.
+ *
+ * Cherche le MULTIPLICATEUR x > 0 tel que la FTBO x·G(p) réponde au cahier :
+ *   - 'mphi' : mφ(x·G) = goal (degrés)   — ex. 45°
+ *   - 'mg'   : mG(x·G)  = goal (dB)      — ex. 10 dB
+ *   - 'd'    : D%(FTBF de x·G) = goal (%) — ex. 9,5 %
+ * La FTBO corrigée vaut donc x·G(p) : régler la brique gain ×x (Studio) ou
+ * le correcteur P Gr = x. Références des corrigés (vérifiées dans
+ * repro-annales.ts) : K(mφ 45°) = 6,7 et K(mG 10 dB) = 9,5 sur
+ * 1/[p(1+0,1p)(1+0,05p)] ; k(mG 12 dB) = 1 sur 1/[p(p²+2p+2)].
+ *
+ * Méthode : bissection géométrique (le gain balaye des décades) — valable
+ * pour les systèmes à minimum de phase, dont les marges décroissent quand K
+ * croît. Retourne null si le cahier est inatteignable.
+ */
+export function solveKFor(
+  G: TF,
+  target: KSolveTarget,
+  goal: number,
+  opts: KSolveOptions = {},
+): number | null {
+  if (!isFinite(goal) || goal <= 0) return null;
+  if (target === 'd' && goal >= 100) return null; // D% ≤ 100 % à la limite de stabilité
+  const iters = Math.min(Math.max(opts.iters ?? 30, 12), 60);
+  const nGrid = Math.min(Math.max(opts.nGrid ?? 1400, 300), 12000);
+  const BIG = goal + 1000; // marge « disparue » (aucun croisement) = marge infinie
+  // fenêtre d'étude large : couvre les présets des annales (cassures 0,05 → 1 690 rad/s)
+  const W_LO = 1e-4;
+  const W_HI = 1e7;
+
+  const val = (x: number): number => {
+    const L = TF.K(x).series(G);
+    if (target === 'd') return overshootOf(L.feedback());
+    const m = margins(L, W_LO, W_HI, nGrid);
+    const v = target === 'mphi' ? m.mPhiDeg : m.mGDdB;
+    return v === null ? BIG : v;
+  };
+
+  // encadrement [lo, hi] : D% croît avec le gain, les marges décroissent —
+  // élargir du côté qui rapproche du cahier tant qu'il n'est pas encadré.
+  let lo = 1e-4;
+  let hi = 1e4;
+  let vLo = val(lo);
+  let vHi = val(hi);
+  const increasing = target === 'd';
+  for (let i = 0; i < 8 && (vLo - goal) * (vHi - goal) > 0; i++) {
+    if (increasing ? vHi < goal : vLo > goal) {
+      hi *= 100;
+      vHi = val(hi);
+    } else {
+      lo /= 100;
+      vLo = val(lo);
+    }
+  }
+  if ((vLo - goal) * (vHi - goal) > 0) return null; // inatteignable dans [1e-12, 1e20]
+
+  // bissection géométrique : K vit en décades, le milieu est √(lo·hi) ;
+  // lo reste du côté de vLo (la valeur évolue du vLo vers le vHi)
+  const belowAtLo = vLo < goal;
+  for (let i = 0; i < iters; i++) {
+    const mid = Math.sqrt(lo * hi);
+    const v = val(mid);
+    if (belowAtLo ? v < goal : v > goal) lo = mid;
+    else hi = mid;
+  }
+  const K = Math.sqrt(lo * hi);
+  return isFinite(K) && K > 0 ? K : null;
 }
