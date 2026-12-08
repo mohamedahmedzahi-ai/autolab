@@ -259,11 +259,36 @@ function Param({
         <span className="slider-label" style={{ fontSize: 13 }}>
           {label}
         </span>
-        <span className="slider-value" style={{ fontSize: 13 }}>
-          {fmt(value, step < 0.05 ? 2 : step < 0.1 ? 2 : 1)}
-        </span>
+        {/* Saisie directe : les presets « annales » utilisent des valeurs hors glissière
+            (τ = 20 s, ω₀ = 60 rad/s, τ = −1 pour un pôle instable, gain négatif…). */}
+        <input
+          type="number"
+          step={step}
+          value={Number.isFinite(value) ? Math.round(value * 1e6) / 1e6 : 0}
+          onChange={(e) => {
+            const v = parseFloat(e.target.value);
+            if (Number.isFinite(v)) onChange(v);
+          }}
+          style={{
+            fontSize: 12.5,
+            width: 86,
+            padding: '2px 6px',
+            borderRadius: 6,
+            border: '1px solid var(--border, #3b4252)',
+            background: 'var(--bg-inset, rgba(255,255,255,0.04))',
+            color: 'inherit',
+            textAlign: 'right',
+          }}
+        />
       </div>
-      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(+e.target.value)} />
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={Math.min(Math.max(value, min), max)}
+        onChange={(e) => onChange(+e.target.value)}
+      />
     </div>
   );
 }
