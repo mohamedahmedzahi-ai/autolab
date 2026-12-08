@@ -19,7 +19,7 @@
 |---|---|---|---|
 | 1 | Modélisation MCC → G(p), normalisation 2ᵉ ordre | 8 systèmes + étude section I ; capsuleuse/radar/antenne | ✅ |
 | 2 | Bode asymptotique à échelles imposées | étude section V (exact + asymptotes + cassures marquées) | ✅ |
-| 3 | Extraction/réglage des marges (K pour mφ = 45°, MG = 10 dB) | **solveKFor (freq.ts) + encart « Synthèse du gain » + 2 lignes dans l'étude section V** | ✅ Phase 2 |
+| 3 | Extraction/réglage des marges (K pour mφ = 45°, MG = 10 dB) | **solveKFor (freq.ts) + encart « Synthèse du gain » + 2 lignes dans l’étude section V** | ✅ Phase 2 |
 | 4 | Routh rapide (0 < K < ab, ligne nulle, pôle imposé) | routh.ts + K critique (bissection) + pièges | ✅ |
 | 5 | Identification Bode (pentes → facteurs, cassures → τ) | **absent** (sens direct uniquement) | ❌ Phase 3 |
 | 6 | Précision (classe, εp/εv, boucle auxiliaire λ, tachy β) | errors.ts + étude III + soufflerie λ + radar β | ✅ |
