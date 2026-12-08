@@ -3,7 +3,8 @@
 > Source : analyse des 14 sujets distincts / 16 événements d'examens INSAT IIA2
 > (Pr. Chatti), documents `Automatique_Continue_Exam_Analysis_2009-2026.pdf` et
 > `Automatique_Continue_Exam_Parameters.xlsx` (banque de 79 paramètres).
-> Créé le 2026-12-09 — mise à jour après chaque phase.
+> Créé le 2026-12-09 — mise à jour après chaque phase. Dernière màj : Phase 3 (atelier
+> Identification Bode, le « 4 pts » du DS 2026) — les 7 recettes sont couvertes.
 
 ## 0. Ce que les annales imposent (constats clés)
 
@@ -13,7 +14,7 @@
 - Jamais demandé : synthèse PID complète, retard de phase, lieu des racines, représentation d'état, échantillonné.
 - L'étude complète doit couvrir : **Bode, marges, Routh, précision, 2ᵉ ordre, identification, avance de phase**.
 
-### Matrice couverture recettes → AutoLab (audit 2026-12-09, màj Phase 2)
+### Matrice couverture recettes → AutoLab (audit 2026-12-09, màj Phase 3)
 
 | # | Recette (annales) | État AutoLab | Verdict |
 |---|---|---|---|
@@ -21,7 +22,7 @@
 | 2 | Bode asymptotique à échelles imposées | étude section V (exact + asymptotes + cassures marquées) | ✅ |
 | 3 | Extraction/réglage des marges (K pour mφ = 45°, MG = 10 dB) | **solveKFor (freq.ts) + encart « Synthèse du gain » + 2 lignes dans l’étude section V** | ✅ Phase 2 |
 | 4 | Routh rapide (0 < K < ab, ligne nulle, pôle imposé) | routh.ts + K critique (bissection) + pièges | ✅ |
-| 5 | Identification Bode (pentes → facteurs, cassures → τ) | **absent** (sens direct uniquement) | ❌ Phase 3 |
+| 5 | Identification Bode (pentes → facteurs, cassures → τ) | **page /identification : atelier en aveugle (banque 11 + aléatoire à graine + cible DS 2026)** | ✅ Phase 3 |
 | 6 | Précision (classe, εp/εv, boucle auxiliaire λ, tachy β) | errors.ts + étude III + soufflerie λ + radar β | ✅ |
 | 7 | Correcteurs & boucles internes (avance aT = 1/2, tachy) | 8 structures + avant/après + **panneau « Recette du DS » (5 étapes guidées)** | ✅ Phase 2 |
 
@@ -73,20 +74,36 @@
     automatiquement — Kv = 10 (K = 20), aT = 0,5 (« le pôle à 1/2 »), T = 0,05,
     a = 10, ωc = 4,25 rad/s, mφ 25,2° → 65,5°, BF m = 0,707 / ω₀ = 14,1 rad/s.
 
-## PHASE 3 — Atelier « Identification Bode » (le 4 pts de 2026)
+## PHASE 3 — Atelier « Identification Bode » ✅ FAITE (2026-12-09)
 
 *Recette 5 : pentes → facteurs, cassures → constantes de temps, ancrage BF → gain.
 Apparu en 2016/2017/2018/2019/2026 ; la moitié de la partie B du DS 2026.*
 
-- **Nouvelle page `/identification`** (~4 h) :
-  - Moteur : tirer une FTBO dans la banque (les 14 archétypes + variations aléatoires de K/τ),
-    tracer **uniquement le Bode asymptotique** (gain + phase) — la FTBO reste cachée.
-  - L'étudiant saisit : gain K, nombre d'intégrateurs, puis chaque cassure {ω, pôle/zéro, multiplicité}.
-  - Validation tolérance ±0,05 déc ; révélation : courbe exacte vs réponse + FTBO littérale + score/série.
-  - Mode « DS 2026 » : la cible exacte 10(1+4p)/[p(1+5p)(1+p)²] (cassures 1/5, 1/4, 1 ;
-    pentes −1, −2, −1, −3 ; paliers −π/2, −π, −3π/2).
-  - Critère d'acceptation : reproduire en aveugle la cible 2026 en < 3 minutes ; ajout à `npm test`
-    du générateur aléatoire (graine fixe) + du comparateur de réponses.
+- **Moteur — `src/lib/engine/identification.ts`** :
+  - FTBO en « forme factorisée » (briques du cours) : `IdSpec {K, α, breaks[{ω, pôle/zéro, mult}]}`
+    — exactement la famille des sujets 2016→2026 (pôles/zéros réels, multiplicité 1-2, α = 0-2).
+  - **Banque de 11 archétypes d'annales** (DS 2026, Marges, Avance, Nyquist k/[p(1+20p)²],
+    Régul. vitesse, TD4 Ex1/Ex2, trois pôles, dérivée filtrée, classe 2, ch.9) — chaque spec
+    vérifiée contre le TF réel (cassures Durand-Kerkner, classe, K d'ancrage).
+  - **Générateur aléatoire à graine** (`mulberry32`) : 50 % variante d'archétype (échelle ±0,4 déc
+    + K « propres »), 50 % structure synthétique (cassures espacées ≥ 0,5 déc, HF descendante,
+    ω arrondis à 2 chiffres significatifs). Graine affichée + rechargée ⟹ exercice reproductible.
+  - **Diagramme mystère** : segments asymptotiques EXACTS (L = 20logK − 20α·logω + Σ ±20·mult,
+    ancrage BF |G| = K/ω^α), phase exacte par briques (−90α + Σ ±90·arctan) et paliers
+    (−90°·α, ±90° par cassure, ×2 si double).
+  - **Comparateur d'examen** : K à ±1 dB, α exact, chaque cassure (genre + multiplicité exacts,
+    ω à ±0,05 décade), appariement glouton, score pondéré 30/30/40, verdict détaillé item par item.
+- **Page `/identification`** (nav « Identification » + carte Accueil) :
+  - Bode asymptotique du gain + phase avec paliers pointillés ; la réponse de l'étudiant se
+    **superpose en violet en direct** (auto-contrôle visuel, comme au DS on trace par-dessus).
+  - Saisie : K, α (0/1/2), cassures dynamiques {ω, pôle −20/zéro +20, ×1/×2} ; tolérances affichées.
+  - Modes : **« Exercice aléatoire »** (graine) et **« Cible DS 2026 »** (10(1+4p)/[p(1+5p)(1+p)²]) ;
+    validation ⟹ score, verdicts ✓/✗, révélation (courbe exacte + FTBO factorisée + tableau des
+    cassures ω/τ/multiplicité + paliers), **chrono « objectif 3 min »** et série de scores persistée.
+- **Acceptation vérifiée** : la cible 2026 se reproduit en aveugle depuis l'UI (score 100/100,
+    badge « dans le temps imparti » à 00:13) ; `scripts/identification-tests.ts` (36 checks : banque
+    ↔ TF, cible 2026 pentes/paliers/fenêtre/forme, formules briques ≡ TF.evalJw, déterminisme et
+    validité du générateur, comparateur ± tolérances) ⟹ suite totale **413 PASS / 0 FAIL**.
 
 ## PHASE 4 — Mode Annales & fiche « à mémoriser »
 
@@ -105,5 +122,5 @@ Apparu en 2016/2017/2018/2019/2026 ; la moitié de la partie B du DS 2026.*
 |---|---|---|---|
 | 1 — Données d'annales | ✅ terminée | 343 PASS / 0 FAIL (dont 28 annales) | 2026-12-09 |
 | 2 — Solveur K + avance guidée | ✅ terminée | 377 PASS / 0 FAIL (dont 32 annales) | 2026-12-09 |
-| 3 — Atelier identification Bode | ⬜ à faire | — | — |
+| 3 — Atelier identification Bode | ✅ terminée | 413 PASS / 0 FAIL (dont 36 identification) | 2026-12-09 |
 | 4 — Mode annales + fiche | ⬜ à faire | — | — |
