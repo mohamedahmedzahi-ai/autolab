@@ -13,6 +13,7 @@ const nav = [
   { href: '/labo', label: 'Labo' },
   { href: '/studio', label: 'Studio 2D' },
   { href: '/identification', label: 'Identification' },
+  { href: '/annales', label: 'Annales' },
   { href: '/systemes', label: 'Systèmes' },
   { href: '/etude', label: 'Étude complète' },
   { href: '/tp', label: 'TP guidés' },
