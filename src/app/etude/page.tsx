@@ -1,7 +1,7 @@
 /**
  * AutoLab — Portail « Étude complète » (ÉTAPE 6)
  * Le générateur vit dans le workspace de chaque système (onglet « Étude ★ »,
- * lien profond ?tab=etude) et dans le Studio 2D. Cette page présente
+ * lien profond ?tab=etude) et dans le Studio FTBO. Cette page présente
  * le principe et mène aux 8 systèmes.
  */
 import Link from 'next/link';
@@ -60,7 +60,7 @@ export default function EtudePage() {
         <h3>Choisir un système</h3>
         <p className="muted" style={{ margin: '4px 0 10px' }}>
           L&apos;étude s&apos;ouvre directement sur l&apos;onglet « Étude ★ » du système choisi
-          (ou sur <Link href="/studio">le Studio 2D</Link> pour une FTBO composée à la main).
+          (ou sur <Link href="/studio">le Studio FTBO</Link> pour une FTBO composée à la main).
         </p>
         <div className="preset-row">
           {SYSTEMS.map((s) => (

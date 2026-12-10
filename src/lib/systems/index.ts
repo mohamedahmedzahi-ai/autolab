@@ -1,6 +1,7 @@
 /**
- * AutoLab — Registre des systèmes du cours (ÉTAPE 3).
- * Les 7 systèmes fil rouge du Plan d'Études (Annexe B) + la capsuleuse (sujet complet réel).
+ * AutoLab — Registre des 8 systèmes du cours (ÉTAPE 3).
+ * Les systèmes fil rouge du Plan d'Études (Annexe B) + la capsuleuse (sujet
+ * complet réel) — soufflerie et capsuleuse sont deux systèmes DISTINCTS.
  * Chaque module trace sa source ; badge « scénario » si les valeurs ne sont pas attestées.
  */
 import type { SysModule } from './types';
