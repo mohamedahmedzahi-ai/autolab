@@ -18,11 +18,13 @@ import type { CorrecteurState } from '@/lib/engine/correcteur';
 import { BodeTab, NyquistTab, BlackTab, RouthTab, TemporelTab, PrecisionTab } from '@/app/studio/tabs';
 import { ChaineTab } from '../chaine';
 import { Sim3DTab } from '../sim3d';
+import { Sim2DTab } from '../sim2d';
 import { CorrecteurTab } from '../correcteur';
 import { EtudeTab } from '../etude';
 
 const TABS = [
   { id: 'chaine', label: 'Chaîne' },
+  { id: 'sim2d', label: '2D ▶' },
   { id: 'sim3d', label: '3D ▶' },
   { id: 'correcteur', label: 'Correcteur' },
   { id: 'bode', label: 'Bode' },
@@ -65,7 +67,8 @@ function SystemPageInner({ params }: { params: Promise<{ id: string }> }) {
     setTab(TAB_IDS.has(t ?? '') ? (t as TabId) : 'chaine');
   }, [sys?.id, sp]);
 
-  // Le rendu 3D est lourd : on ne monte l'onglet 3D que lorsqu'il est actif.
+  // Les rendus 2D et 3D sont lourds : on ne monte chaque onglet que lorsqu'il est actif.
+  const show2D = tab === 'sim2d';
   const show3D = tab === 'sim3d';
 
   if (!sys) {
@@ -83,9 +86,12 @@ function SystemPageInner({ params }: { params: Promise<{ id: string }> }) {
   }
 
   const setParam = (key: string, v: number) => {
-    const p = sys.params.find((q) => q.key === key);
-    if (p) v = Math.min(p.max, Math.max(p.min, v));
-    setValues((s) => ({ ...s, [key]: v }));
+    // Saisie LIBRE (comme dans le Studio FTBO) : la valeur peut sortir de la
+    // plage du curseur (ex. K = 10 000) — seule borne : |v| ≤ 10⁹ pour
+    // protéger le moteur numérique, et le système build() reprend les
+    // valeurs telles quelles (chaque module gère ses cas limites).
+    if (!Number.isFinite(v)) return;
+    setValues((s) => ({ ...s, [key]: Math.max(-1e9, Math.min(1e9, v)) }));
   };
 
   const b = useMemo(() => sys.build(values), [sys, values]);
@@ -139,29 +145,63 @@ function SystemPageInner({ params }: { params: Promise<{ id: string }> }) {
         <div>
           <div className="card">
             <h3>Paramètres</h3>
-            {sys.params.map((p) => (
-              <div key={p.key} className="slider-group" style={{ marginTop: 10 }}>
-                <div className="slider-head">
-                  <span className="slider-label">
-                    {p.label}
-                    {p.isGain ? ' ★' : ''}
-                  </span>
-                  <span className="slider-value">
-                    {fmtParam(values[p.key] ?? sys.defaults[p.key], p.step)} {p.unit}
-                  </span>
+            {sys.params.map((p) => {
+              const val = values[p.key] ?? sys.defaults[p.key];
+              const outOfRange = val < p.min - 1e-12 || val > p.max + 1e-12;
+              return (
+                <div key={p.key} className="slider-group" style={{ marginTop: 10 }}>
+                  <div className="slider-head">
+                    <span className="slider-label">
+                      {p.label}
+                      {p.isGain ? ' ★' : ''}
+                    </span>
+                    {/* Saisie directe (comme le Studio FTBO) : la valeur peut
+                        dépasser la plage du curseur — ex. K = 10 000. */}
+                    <input
+                      type="number"
+                      step={p.step}
+                      value={Number.isFinite(val) ? Math.round(val * 1e6) / 1e6 : 0}
+                      onChange={(e) => {
+                        const v = parseFloat(e.target.value);
+                        if (Number.isFinite(v)) setParam(p.key, v);
+                      }}
+                      style={{
+                        fontSize: 12.5,
+                        width: 92,
+                        padding: '2px 6px',
+                        borderRadius: 6,
+                        border: '1px solid var(--border, #3b4252)',
+                        background: 'var(--bg-inset, rgba(255,255,255,0.04))',
+                        color: 'inherit',
+                        textAlign: 'right',
+                        fontFamily: 'var(--font-mono, monospace)',
+                      }}
+                    />
+                  </div>
+                  <input
+                    type="range"
+                    min={p.min}
+                    max={p.max}
+                    step={p.step}
+                    value={Math.min(Math.max(val, p.min), p.max)}
+                    onChange={(e) => setParam(p.key, +e.target.value)}
+                  />
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                    <span className="slider-value">
+                      {fmtParam(val, p.step)} {p.unit}
+                    </span>
+                    {outOfRange && (
+                      <span className="pill warn" style={{ fontSize: 10.5, padding: '1px 8px' }}>
+                        hors plage du curseur — saisie directe
+                      </span>
+                    )}
+                  </div>
                 </div>
-                <input
-                  type="range"
-                  min={p.min}
-                  max={p.max}
-                  step={p.step}
-                  value={values[p.key] ?? sys.defaults[p.key]}
-                  onChange={(e) => setParam(p.key, +e.target.value)}
-                />
-              </div>
-            ))}
+              );
+            })}
             <p className="muted" style={{ margin: '10px 0 0', fontSize: 12 }}>
-              ★ = gain de boucle : il pilote aussi l&rsquo;onglet Routh.
+              ★ = gain de boucle : il pilote aussi l&rsquo;onglet Routh. Saisie directe : la valeur peut sortir de la
+              plage du curseur (ex. K = 10 000) — tout est recalculé en direct.
             </p>
           </div>
 
@@ -232,6 +272,7 @@ function SystemPageInner({ params }: { params: Promise<{ id: string }> }) {
           </div>
 
           {tab === 'chaine' && <ChaineTab sys={sys} b={b} correcteur={corr.structure !== 'aucun' ? correcteurLabel(corr) : undefined} />}
+          {show2D && <Sim2DTab sys={sys} G={Gc} />}
           {show3D && <Sim3DTab sys={sys} G={Gc} />}
           {tab === 'correcteur' && <CorrecteurTab G={G} corr={corr} setCorr={setCorr} />}
           {tab === 'bode' && <BodeTab {...tabProps} />}
