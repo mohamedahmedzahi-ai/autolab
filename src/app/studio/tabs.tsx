@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * AutoLab — Studio 2D : onglets d'analyse
+ * AutoLab — Studio FTBO : onglets d'analyse
  * Bode (exact + asymptotique à la M. Chatti), Nyquist, Black (abaque),
  * Routh interactif, réponses temporelles (échelon / impulsion / rampe),
  * précision (classe 0/1/2).
@@ -14,6 +14,7 @@ import { blackAbaque } from '@/lib/engine/black';
 import { routhTable, closedLoopDen, criticalK } from '@/lib/engine/routh';
 import { simulateStep, impulseResponse, simulateRamp, metrics2nd } from '@/lib/engine/time';
 import type { Point } from '@/lib/engine/time';
+import { closedLoopStepAuto } from '@/lib/engine/loopsim';
 import { erreurTable } from '@/lib/engine/errors';
 import { fmtC } from '@/lib/engine/complex';
 import Plot from '@/lib/components/Plot';
@@ -149,11 +150,15 @@ export function BodeTab({ G, freq, marg, wMin, wMax }: TabProps) {
   if (atPhase && marg.mGDdB !== null)
     phaseMarkers.push({ x: atPhase.w, y: -180, color: GREEN, label: `mG = ${fmt(marg.mGDdB, 1)} dB`, dy: -10 });
 
-  // résonance (brique 2ᵉ ordre du cours)
+  // résonance (brique 2ᵉ ordre du cours) — valeur exacte à ω_r :
+  // |H(jω_r)| = K/(2m√(1−m²)) = K·Q  (K/2m est la valeur à ω₀, pas à ω_r)
   const c2 = G.canonical2();
   const res =
     c2 && c2.m < Math.SQRT1_2 - 1e-9
-      ? { wr: c2.w0 * Math.sqrt(Math.max(0, 1 - 2 * c2.m * c2.m)), mod: c2.K / (2 * c2.m) }
+      ? {
+          wr: c2.w0 * Math.sqrt(Math.max(0, 1 - 2 * c2.m * c2.m)),
+          mod: c2.K / (2 * c2.m * Math.sqrt(Math.max(1e-12, 1 - c2.m * c2.m))),
+        }
       : null;
 
   const mphiOK = marg.mPhiDeg === null || marg.mPhiDeg > 0;
@@ -182,7 +187,7 @@ export function BodeTab({ G, freq, marg, wMin, wMax }: TabProps) {
         </button>
         {res && (
           <span className="pill warn">
-            Résonance : ω_r = {fmt(res.wr, 2)} rad/s · |H(jω_r)| = K/2m = {fmt(res.mod, 2)} (
+            Résonance : ω_r = {fmt(res.wr, 2)} rad/s · |H(jω_r)| = K/(2m√(1−m²)) = {fmt(res.mod, 2)} (
             {fmt(20 * Math.log10(res.mod), 1)} dB)
           </span>
         )}
@@ -668,26 +673,52 @@ type Signal = 'echelon' | 'impulsion' | 'rampe';
 
 export function TemporelTab({ G }: { G: TF }) {
   const [signal, setSignal] = useState<Signal>('echelon');
+  // FTBF EXACTE retard compris (F5) : quand G porte un retard, T = G/(1+G)
+  // n'est pas rationnelle — on simule la vraie boucle (DDE : le retard est
+  // DANS la boucle), pas le ratio polynomial + retard de sortie.
+  const simBF = useMemo(() => (G.delay > 0 ? closedLoopStepAuto(G, 1, 1600) : null), [G]);
   const T = useMemo(() => G.feedback(), [G]);
   const poles = useMemo(() => T.poles, [T]);
-  const stable = poles.every((p) => p.re < 1e-9);
+  const stable = simBF ? simBF.stable : poles.every((p) => p.re < 1e-9);
   const maxRe = Math.max(...poles.map((p) => p.re), 0);
   const taus = poles.filter((p) => p.re < -1e-9).map((p) => 1 / Math.abs(p.re));
   const tauDom = taus.length ? Math.max(...taus) : 1;
   const tMax = useMemo(() => {
+    if (simBF) return simBF.tMax;
     if (maxRe > 1e-9) return Math.min(Math.max(3 / maxRe, 1), 20);
     return Math.min(Math.max(5 * tauDom, 2), 80);
-  }, [maxRe, tauDom]);
+  }, [simBF, maxRe, tauDom]);
 
-  const pts: Point[] = useMemo(
-    () =>
-      signal === 'echelon'
-        ? simulateStep(T, tMax, 1600)
-        : signal === 'impulsion'
-          ? impulseResponse(T, tMax, 2000)
-          : simulateRamp(T, tMax, 2400),
-    [T, tMax, signal],
-  );
+  const pts: Point[] = useMemo(() => {
+    if (simBF) {
+      // boucle exacte : l'impulsion est la dérivée de l'indicielle, la rampe
+      // son intégrale (système LTI) — mêmes points, zéro coût supplémentaire.
+      if (signal === 'echelon') return simBF.pts;
+      if (signal === 'impulsion') {
+        const s = simBF.pts;
+        const h: Point[] = [];
+        for (let i = 0; i < s.length; i++) {
+          const a = s[Math.max(0, i - 1)];
+          const b = s[Math.min(s.length - 1, i + 1)];
+          h.push({ t: s[i].t, y: (b.y - a.y) / Math.max(1e-12, b.t - a.t) });
+        }
+        return h;
+      }
+      const s = simBF.pts;
+      const r: Point[] = [{ t: 0, y: 0 }];
+      for (let i = 1; i < s.length; i++)
+        r.push({
+          t: s[i].t,
+          y: r[i - 1].y + ((s[i].t - s[i - 1].t) * (s[i].y + s[i - 1].y)) / 2,
+        });
+      return r;
+    }
+    return signal === 'echelon'
+      ? simulateStep(T, tMax, 1600)
+      : signal === 'impulsion'
+        ? impulseResponse(T, tMax, 2000)
+        : simulateRamp(T, tMax, 2400);
+  }, [simBF, T, tMax, signal]);
   const perf = useMemo(() => numericPerf(pts), [pts]);
   const c2 = T.canonical2();
   const met = c2 && signal === 'echelon' ? metrics2nd(c2.K, c2.m, c2.w0) : null;
@@ -717,10 +748,14 @@ export function TemporelTab({ G }: { G: TF }) {
     <div style={{ display: 'grid', gap: 14 }}>
       {G.delay > 0 && (
         <div className="card" style={{ borderColor: 'rgba(251,191,36,0.4)' }}>
-          <span className="pill warn">Retard non simulé</span>
+          <span className="pill warn">Retard Tr = {fmt(G.delay, 2)} s simulé</span>
           <p className="muted" style={{ margin: '8px 0 0' }}>
-            L&rsquo;intégration RK4 ne gère pas le retard e^(−Tr·p) : la réponse est calculée sans le retard (étude
-            fréquentielle pour l&rsquo;effet complet).
+            La boucle fermée est simulée <strong>exactement</strong> avec le retard <strong>dans la boucle</strong>
+            (équation à retard : la mesure revient au comparateur avec Tr secondes de retard). La sortie reste
+            plate pendant Tr = {fmt(G.delay, 2)} s (temps de vol du transport), puis suit la dynamique
+            <em> réelle</em> de la boucle : oscillations, et divergence dès que le gain dépasse k
+            <sub>crit</sub> — exactement ce que fait une soufflerie. L&rsquo;étude harmonique, elle, tient
+            compte de e^(−Tr·p) à toute pulsation (Nyquist, marges).
           </p>
         </div>
       )}
@@ -774,6 +809,10 @@ export function TemporelTab({ G }: { G: TF }) {
         </div>
         <p className="muted" style={{ margin: '8px 0 0' }}>
           Pôles de T : {poles.map((p) => fmtC(p, 3)).join('  ;  ')}
+          {G.delay > 0 && (
+            <> — pôles de la partie polynomiale seulement : le retard e^(−Tr·p) ajoute une infinité
+            de pôles ; la stabilité se lit sur Nyquist/les marges, et la simulation ci-dessus est exacte.</>
+          )}
           {T.num.length === T.den.length && signal === 'impulsion' && (
             <> — FT bipropre : la réponse contient un Dirac en t = 0 (le pic numérique le représente).</>
           )}
