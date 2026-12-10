@@ -1,5 +1,5 @@
 /**
- * AutoLab — Studio 2D : logique (briques de M. Chatti, composition, presets)
+ * AutoLab — Studio FTBO : logique (briques de M. Chatti, composition, presets)
  * Une FTBO est composée de « briques » du cours :
  *   gain K · 1/p^α · 1/(1+τp) · (1+τp) · 1/(1+2mp/ω₀+p²/ω₀²) · e^{−Tr·p}
  */

@@ -72,28 +72,39 @@ export function bodeAsymptotic(tf: TF, wMin = 1e-3, wMax = 1e4): BodeAsymptotic 
       })()
     : 0;
 
-  // Pôles et zéros non nuls → cassures
+  // Pôles et zéros non nuls → cassures.
+  // NB : une brique quadratique (paires complexes conjuguées) compte POUR UNE
+  // seule cassure ±40 dB/déc — on ne garde que la racine de partie imaginaire
+  // positive (le conjugué décrit la même brique). Les racines réelles
+  // répétées (ex. (1+τp)²) gardent un événement CHACUNE (±20 par racine).
+  // Seuil RELATIF : Durand-Kerner laisse sur une racine réelle double un
+  // résidu imaginaire ~10⁻⁸·|p| ; une vraie paire complexe du cours a
+  // |im|/|p| ≥ √(1−m²) ≫ 10⁻⁶.
+  const isComplexRoot = (r: { re: number; im: number }): boolean =>
+    Math.abs(r.im) > 1e-6 * Math.max(Math.abs(r.re), Math.abs(r.im));
   const corners: number[] = [];
   const events: { w: number; dslope: number }[] = [];
   for (const z of tf.zeros) {
-    if (Math.abs(z.re) > 1e-9 && Math.abs(z.im) < 1e-9) {
+    if (Math.abs(z.re) > 1e-9 && !isComplexRoot(z)) {
       // zéro réel en −1/τ → cassure ω = |z| = 1/τ
       const w = Math.abs(z.re);
       corners.push(w);
       events.push({ w, dslope: 20 });
-    } else if (Math.abs(z.im) > 1e-9) {
+    } else if (isComplexRoot(z) && z.im > 0) {
+      // paire complexe conjuguée (zéro du 2ᵉ ordre) → UNE cassure à ωn, +40 dB/déc
       const w = Math.hypot(z.re, z.im);
       corners.push(w);
       events.push({ w, dslope: 40 });
     }
   }
   for (const p of tf.poles) {
-    if (Math.abs(p.re) > 1e-9 && Math.abs(p.im) < 1e-9) {
+    if (Math.abs(p.re) > 1e-9 && !isComplexRoot(p)) {
       // pôle réel en −1/τ → cassure ω = |p| = 1/τ
       const w = Math.abs(p.re);
       corners.push(w);
       events.push({ w, dslope: -20 });
-    } else if (Math.abs(p.im) > 1e-9) {
+    } else if (isComplexRoot(p) && p.im > 0) {
+      // paire complexe conjuguée (pôle du 2ᵉ ordre) → UNE cassure à ωn, −40 dB/déc
       const w = Math.hypot(p.re, p.im);
       corners.push(w);
       events.push({ w, dslope: -40 });
@@ -119,10 +130,14 @@ export function bodeAsymptotic(tf: TF, wMin = 1e-3, wMax = 1e4): BodeAsymptotic 
       slope += ev.dslope;
       continue;
     }
-    const endDB = startDB + slope * Math.log10(ev.w / startW);
-    segments.push({ wStart: startW, wEnd: ev.w, slope, dBStart: startDB });
-    startW = ev.w;
-    startDB = endDB;
+    // deux événements à la même pulsation (racines confondues) → un seul
+    // segment (pas de segment de largeur nulle), on cumule juste la pente.
+    if (ev.w > startW * (1 + 1e-9)) {
+      const endDB = startDB + slope * Math.log10(ev.w / startW);
+      segments.push({ wStart: startW, wEnd: ev.w, slope, dBStart: startDB });
+      startW = ev.w;
+      startDB = endDB;
+    }
     slope += ev.dslope;
   }
   segments.push({ wStart: startW, wEnd: wMax, slope, dBStart: startDB });
@@ -306,7 +321,7 @@ export function solveKFor(
       vLo = val(lo);
     }
   }
-  if ((vLo - goal) * (vHi - goal) > 0) return null; // inatteignable dans [1e-12, 1e20]
+  if ((vLo - goal) * (vHi - goal) > 0) return null; // inatteignable dans [1e-20, 1e20]
 
   // bissection géométrique : K vit en décades, le milieu est √(lo·hi) ;
   // lo reste du côté de vLo (la valeur évolue du vLo vers le vHi)
