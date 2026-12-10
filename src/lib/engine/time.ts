@@ -156,10 +156,33 @@ function numericTr5(K: number, m: number, w0: number): number {
 // ---------- Simulation numérique générale (RK4) ----------
 
 /**
- * Réponse indicielle d'une FT quelconque par RK4 (forme d'état compagne).
+ * Réponse indicielle d'une FT quelconque par RK4 (forme d'état compagne),
+ * RETARD DE TRANSPORT COMPRIS : la sortie reste nulle pendant Tr (temps de
+ * vol du transport), puis suit exactement la réponse sans retard — car pour
+ * un échelon, e^{−Tr·p}·G(p) répond comme G(p) à l'échelon retardé de Tr.
  * Utile pour les FT non canoniques : MCC complet, systèmes avec correcteur…
  */
 export function simulateStep(tf: TF, tMax: number, n = 1200, E = 1): Point[] {
+  if (!(tMax > 0) || !(n > 0)) return [{ t: 0, y: 0 }];
+  const Tr = Math.max(0, tf.delay);
+  if (Tr >= tMax) {
+    // le front de l'échelon n'arrive pas dans l'horizon : sortie nulle partout
+    return Array.from({ length: n + 1 }, (_, i) => ({ t: (tMax * i) / n, y: 0 }));
+  }
+  if (Tr > 0) {
+    // phase 1 — transport pur : sortie plate à zéro sur [0, Tr] (n1 points)
+    const n1 = Math.max(1, Math.min(n - 1, Math.floor((n * Tr) / tMax + 1e-9)));
+    const head: Point[] = [];
+    for (let i = 0; i < n1; i++) head.push({ t: (Tr * i) / n1, y: 0 });
+    // phase 2 — l'échelon est vu à t = Tr : RK4 depuis l'état nul x(Tr) = 0
+    return head.concat(rk4Step(tf, Tr, tMax, n - n1, E));
+  }
+  return rk4Step(tf, 0, tMax, n, E);
+}
+
+/** Cœur RK4 : réponse à l'échelon E de la FT SANS retard, sur [tStart, tEnd]. */
+function rk4Step(tf: TF, tStart: number, tEnd: number, n: number, E: number): Point[] {
+  const dur = tEnd - tStart;
   const d = [...tf.den];
   const dn = d[d.length - 1];
   const den = d.map((c) => c / dn); // monique
@@ -170,7 +193,7 @@ export function simulateStep(tf: TF, tMax: number, n = 1200, E = 1): Point[] {
   if (N === 0) {
     // gain pur
     const y0 = (num[0] ?? 0) * E;
-    return Array.from({ length: n + 1 }, (_, i) => ({ t: (tMax * i) / n, y: y0 }));
+    return Array.from({ length: n + 1 }, (_, i) => ({ t: tStart + (dur * i) / n, y: y0 }));
   }
 
   // forme compagne : x' = A x + B u, y = C x + D u
@@ -191,36 +214,34 @@ export function simulateStep(tf: TF, tMax: number, n = 1200, E = 1): Point[] {
     pmax = 0;
   }
   const hStiff = pmax > 1e-12 ? 0.2 / pmax : Infinity;
-  const total = Math.min(Math.max(Math.ceil(tMax / Math.min(tMax / n, hStiff)), n), 400_000);
-  const h = tMax / total;
+  const total = Math.min(Math.max(Math.ceil(dur / Math.min(dur / n, hStiff)), n), 400_000);
+  const h = dur / total;
   const stride = Math.max(1, Math.ceil(total / n));
-  const u = (t: number) => (t >= 0 ? E : 0);
+  const u = () => E; // dans cette phase, l'échelon est déjà arrivé
   const x = new Array<number>(N).fill(0);
-  const pts: Point[] = [{ t: 0, y: E * D0 }];
+  const pts: Point[] = [{ t: tStart, y: E * D0 }];
 
-  const f = (xv: number[], t: number) => {
+  const f = (xv: number[]) => {
     const dx = new Array<number>(N);
     for (let i = 0; i < N - 1; i++) dx[i] = xv[i + 1];
-    let last = u(t);
+    let last = u();
     for (let i = 0; i < N; i++) last -= a[i] * xv[i];
     dx[N - 1] = last;
     return dx;
   };
-  const yOf = (xv: number[], t: number) =>
-    Cm.reduce((s, ci, i) => s + ci * xv[i], D0 * u(t));
+  const yOf = (xv: number[]) => Cm.reduce((s, ci, i) => s + ci * xv[i], D0 * u());
 
   for (let i = 1; i <= total; i++) {
-    const t = (i - 1) * h;
-    const k1 = f(x, t);
+    const k1 = f(x);
     const x2 = x.map((v, j) => v + (h / 2) * k1[j]);
-    const k2 = f(x2, t + h / 2);
+    const k2 = f(x2);
     const x3 = x.map((v, j) => v + (h / 2) * k2[j]);
-    const k3 = f(x3, t + h / 2);
+    const k3 = f(x3);
     const x4 = x.map((v, j) => v + h * k3[j]);
-    const k4 = f(x4, t + h);
+    const k4 = f(x4);
     for (let j = 0; j < N; j++)
       x[j] += (h / 6) * (k1[j] + 2 * k2[j] + 2 * k3[j] + k4[j]);
-    if (i % stride === 0 || i === total) pts.push({ t: i * h, y: yOf(x, i * h) });
+    if (i % stride === 0 || i === total) pts.push({ t: tStart + i * h, y: yOf(x) });
   }
   return pts;
 }
