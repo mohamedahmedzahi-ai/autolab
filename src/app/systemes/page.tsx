@@ -1,6 +1,6 @@
 /**
  * AutoLab — Galerie des systèmes du cours (ÉTAPE 3).
- * Les 7 systèmes fil rouge + la capsuleuse, avec paramètres réels des
+ * Les 8 systèmes du cours (fil rouge + capsuleuse), avec paramètres réels des
  * TD/DS/annales de Pr. Chatti (badge « scénario » sinon).
  */
 import Link from 'next/link';
@@ -8,7 +8,7 @@ import { SYSTEMS } from '@/lib/systems';
 
 export const metadata = {
   title: 'Systèmes — AutoLab',
-  description: 'Les 7 systèmes du cours d’Automatique Continue de Pr. Chatti : antenne, suiveur solaire, radar, moteur CC, soufflerie, capsuleuse, navire, pilote automatique.',
+  description: 'Les 8 systèmes du cours d’Automatique Continue de Pr. Chatti : antenne, suiveur solaire, radar, moteur CC, soufflerie, capsuleuse, navire, pilote automatique.',
 };
 
 export default function SystemesPage() {
@@ -17,10 +17,10 @@ export default function SystemesPage() {
       <div style={{ paddingTop: 28 }}>
         <h1 style={{ fontSize: 26, margin: 0 }}>Systèmes du cours</h1>
         <p className="muted" style={{ margin: '6px 0 4px', maxWidth: 760, lineHeight: 1.6 }}>
-          Les 7 systèmes fil rouge de Pr. Chatti (Plan d&rsquo;Études, Annexe B) — antenne, suiveur solaire, radar,
-          moteur CC, navire, airbus/drone, soufflerie — plus la capsuleuse. Chaque système est préchargé avec les
+          Les 8 systèmes du cours de Pr. Chatti — antenne, suiveur solaire, radar, moteur CC, navire,
+          airbus/drone, soufflerie et capsuleuse (deux systèmes bien distincts). Chaque système est préchargé avec les
           <strong> vrais paramètres des TD, DS et annales</strong> (source affichée), des presets de questions
-          d&rsquo;examen, et toutes les analyses du Studio : chaîne, Bode, Nyquist, Black, Routh, temporel, précision.
+          d&rsquo;examen, et toutes les analyses du Studio FTBO : chaîne, Bode, Nyquist, Black, Routh, temporel, précision.
         </p>
       </div>
 

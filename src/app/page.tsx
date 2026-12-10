@@ -39,9 +39,15 @@ const systems = [
   },
   {
     id: 'soufflerie',
-    name: 'Soufflerie / capsuleuse',
-    physics: 'transport / process industriel',
-    notions: 'retard e^(−Tr·p) · boucle de position',
+    name: 'Soufflerie (régulation de température)',
+    physics: 'chauffage + veine + sonde θe',
+    notions: 'retard e^(−Tr·p) · marge de gain',
+  },
+  {
+    id: 'capsuleuse',
+    name: 'Capsuleuse de bocaux',
+    physics: 'MCC complet (T₁/T₂) + 1/p',
+    notions: 'classe 1 · εv = 1/Kv',
   },
 ];
 
@@ -65,12 +71,12 @@ export default function Home() {
         <h1>AutoLab</h1>
         <p>
           Simulateur interactif d’<strong>Automatique Continue</strong> — du schéma-bloc au
-          système réel animé en 3D. Méthodes et notations du cours de Pr. Chatti (INSAT),
+          système réel animé en 2D et 3D. Méthodes et notations du cours de Pr. Chatti (INSAT),
           paramètres réels des TD, DS et annales.
         </p>
         <p className="muted">
           Réponses temporelles · Bode · Nyquist · Black · Routh · Correcteurs PID · Atelier
-          Identification (DS 2026) · Mode Annales 2009-2026 · 7 systèmes fil rouge
+          Identification (DS 2026) · Mode Annales 2009-2026 · 8 systèmes fil rouge
         </p>
         <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginTop: 18 }}>
           <Link href="/systemes" className="btn">
@@ -95,11 +101,11 @@ export default function Home() {
       </section>
 
       <section style={{ marginTop: 36 }}>
-        <h2 style={{ fontSize: 22 }}>Les 7 systèmes fil rouge du cours — prêts</h2>
+        <h2 style={{ fontSize: 22 }}>Les 8 systèmes fil rouge du cours — prêts</h2>
         <p className="muted">
           Paramètres physiques réels des TD, DS et annales de Pr. Chatti (source affichée), presets de questions
-          d’examen, chaîne fonctionnelle, et toutes les analyses du Studio sur la FTBO du système — avec la
-          simulation 3D animée de chacun.
+          d’examen, chaîne fonctionnelle, et toutes les analyses du Studio FTBO sur la FTBO du système — avec la
+          simulation animée 2D et 3D de chacun.
         </p>
         <div className="grid cols-3" style={{ marginTop: 14 }}>
           {systems.map((s, i) => (
@@ -127,7 +133,7 @@ export default function Home() {
             </Link>
           </div>
           <div className="card">
-            <h3>Le Studio 2D est ouvert</h3>
+            <h3>Le Studio FTBO est ouvert</h3>
             <p className="muted" style={{ margin: '6px 0 12px' }}>
               Composez une FTBO avec les briques du cours (K, 1/p, 1/(1+τp), 2ᵉ ordre, retard) et lisez : Bode exact +
               asymptotique avec marges mφ/mG, Nyquist, abaque de Black, Routh interactif (K critique), réponses
