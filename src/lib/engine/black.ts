@@ -168,7 +168,7 @@ export function blackAbaque(opts: {
       pieces = circleToBlack(-0.5, cy, r, box);
     }
     isoPhase.push({
-      label: psi === 0 || psi === -180 ? `${psi}°` : `${psi}°`,
+      label: `${psi}°`,
       kind: 'phase',
       pieces,
     });

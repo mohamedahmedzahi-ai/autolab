@@ -66,16 +66,6 @@ export class TF {
     return new TF([1, td], [1]);
   }
 
-  /** PID parallèle : C(p) = kp·(1 + 1/(Ti·p) + Td·p) = kp·(1 + Ti·p + Ti·Td·p²)/(Ti·p). */
-  static PID(kp: number, ti: number, td: number): TF {
-    return new TF(
-      [kp * 1, kp * ti, kp * ti * td].length === 3
-        ? [kp, kp * ti, kp * ti * td]
-        : [kp],
-      [0, ti],
-    );
-  }
-
   // ---------- Structure ----------
 
   /** Pôles (racines du dénominateur). */
@@ -120,7 +110,11 @@ export class TF {
     );
   }
 
-  /** Mise en parallèle (somme) : this + G. */
+  /** Mise en parallèle (somme) : this + G.
+   *  NB retards : la somme parallèle n'a un retard EXACT que si les deux
+   *  opérandes partagent le même Tr ; un opérande non retardé rend la somme
+   *  non représentable par un retard unique — on garde max(Tr) comme
+   *  approximation de tracé (usage actuel : PID parallèle, sans retard). */
   plus(g: TF): TF {
     const den = pMul(this.den, g.den);
     const num = pAdd(
