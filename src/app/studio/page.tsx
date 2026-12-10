@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * AutoLab — Studio 2D (analyse fréquentielle, stabilité, réponses)
+ * AutoLab — Studio FTBO (analyse fréquentielle, stabilité, réponses)
  * On compose la FTBO G(p) avec les briques du cours (gain, 1/p, 1/(1+τp), 1+τp,
  * 2ᵉ ordre, retard), puis : Bode exact + asymptotique, Nyquist, Black (abaque),
  * Routh interactif, réponses temporelles, précision.
@@ -43,6 +43,8 @@ const PRESET_IDX_BRIQUE4 = 3;
 
 export default function StudioPage() {
   const [briques, setBriques] = useState<Brique[]>(() => presetBriques(PRESETS[PRESET_IDX_BRIQUE4]));
+  /** Preset actuellement chargé (null = composition modifiée à la main). */
+  const [presetIdx, setPresetIdx] = useState<number | null>(PRESET_IDX_BRIQUE4);
   const [tab, setTab] = useState<TabId>('bode');
   const [addType, setAddType] = useState<BriqueType>('pole1');
   const [corr, setCorr] = useState<CorrecteurState>({ structure: 'aucun', pidForm: 'mixte', gr: 1, ti: 1, td: 0.1, aPh: 4, tPh: 0.5 });
@@ -55,7 +57,10 @@ export default function StudioPage() {
       const pid = sp.get('preset');
       if (pid) {
         const i = PRESETS.findIndex((p) => p.id === pid);
-        if (i >= 0) setBriques(presetBriques(PRESETS[i]));
+        if (i >= 0) {
+          setBriques(presetBriques(PRESETS[i]));
+          setPresetIdx(i);
+        }
       }
       const tb = sp.get('tab');
       if (tb && TABS.some((t) => t.id === tb)) setTab(tb as TabId);
@@ -74,13 +79,28 @@ export default function StudioPage() {
 
   const poles = useMemo(() => G.poles, [G]);
   const zeros = useMemo(() => G.zeros.filter((z) => Math.abs(z.im) > 1e-9 || Math.abs(z.re) > 1e-9), [G]);
-  const note = PRESETS[PRESET_IDX_BRIQUE4].note;
+  // Fiche du preset chargé (null = composition modifiée à la main)
+  const note =
+    presetIdx !== null
+      ? PRESETS[presetIdx]?.note ?? null
+      : 'Composition modifiée à la main — cliquez un preset pour retrouver sa fiche source.';
 
-  const update = (id: number, patch: Partial<Brique>) =>
+  const update = (id: number, patch: Partial<Brique>) => {
     setBriques((bs) => bs.map((b) => (b.id === id ? { ...b, ...patch } : b)));
-  const remove = (id: number) => setBriques((bs) => (bs.length > 1 ? bs.filter((b) => b.id !== id) : bs));
-  const add = () => setBriques((bs) => [...bs, newBrique(addType)]);
-  const loadPreset = (idx: number) => setBriques(presetBriques(PRESETS[idx]));
+    setPresetIdx(null);
+  };
+  const remove = (id: number) => {
+    setBriques((bs) => (bs.length > 1 ? bs.filter((b) => b.id !== id) : bs));
+    setPresetIdx(null);
+  };
+  const add = () => {
+    setBriques((bs) => [...bs, newBrique(addType)]);
+    setPresetIdx(null);
+  };
+  const loadPreset = (idx: number) => {
+    setBriques(presetBriques(PRESETS[idx]));
+    setPresetIdx(idx);
+  };
 
   /* Recette n°3 — appliquer un multiplicateur de gain (K résolu à rebours) :
      la brique gain devient K_brique × k — la FTBO devient k·G(p) ;
@@ -91,12 +111,13 @@ export default function StudioPage() {
       if (i >= 0) return bs.map((b, j) => (j === i ? { ...b, K: Math.max(0.01, (b.K ?? 1) * k) } : b));
       return [{ ...newBrique('gain'), K: Math.max(0.01, k) }, ...bs];
     });
+    setPresetIdx(null); // le gain du preset a été multiplié : la fiche ne correspond plus
     if (!keepStructure) setCorr((c) => ({ ...c, structure: 'aucun' }));
   };
 
   /* Recette n°7 — charger l'exercice d'avance de phase du DS (2010/2016/2019). */
   const loadDsAvance = () => {
-    const i = PRESETS.findIndex((p) => p.label.startsWith('Annales — Avance'));
+    const i = PRESETS.findIndex((p) => p.id === 'avance'); // id stable (Phase 4a)
     if (i >= 0) loadPreset(i);
     setCorr((c) => ({ ...c, structure: 'avance', aPh: 10, tPh: 0.05 }));
   };
@@ -106,7 +127,7 @@ export default function StudioPage() {
   return (
     <main className="container">
       <div style={{ paddingTop: 28 }}>
-        <h1 style={{ fontSize: 26, margin: 0 }}>Studio 2D — analyse complète d&rsquo;une FTBO</h1>
+        <h1 style={{ fontSize: 26, margin: 0 }}>Studio FTBO — analyse complète d&rsquo;une boucle ouverte</h1>
         <p className="muted" style={{ margin: '6px 0 16px' }}>
           Composez G(p) avec les briques du cours, puis lisez Bode (exact + asymptotique), Nyquist, Black, Routh, les
           réponses temporelles et la précision — tout est recalculé en direct.
