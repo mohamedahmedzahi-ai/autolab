@@ -12,7 +12,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import type { SysModule } from '@/lib/systems/types';
 import type { TF } from '@/lib/engine/tf';
-import { simulateStep } from '@/lib/engine/time';
+import { closedLoopStepAuto } from '@/lib/engine/loopsim';
 import type { Point } from '@/lib/engine/time';
 import Plot from '@/lib/components/Plot';
 import type { Pt, PlotSeries } from '@/lib/components/Plot';
@@ -46,20 +46,10 @@ export function Sim3DTab({ sys, G }: { sys: SysModule; G: TF }) {
 
   const ydSI = spec?.deg ? (ydDisp * Math.PI) / 180 : ydDisp;
 
-  // FTBF + stabilité + horizon de simulation
-  const sim = useMemo(() => {
-    const T = G.feedback();
-    const poles = T.poles;
-    const stable = poles.every((p) => p.re < 1e-9);
-    const maxRe = Math.max(...poles.map((p) => p.re), 0);
-    const taus = poles.filter((p) => p.re < -1e-9).map((p) => 1 / Math.abs(p.re));
-    const tauDom = taus.length ? Math.max(...taus) : 1;
-    const tMax = !stable
-      ? Math.min(Math.max(3 / Math.max(maxRe, 1e-3), 0.6), 15)
-      : Math.min(Math.max(5 * tauDom, 1), 300);
-    const pts = simulateStep(T, tMax, 1600, ydSI);
-    return { T, stable, tMax, pts };
-  }, [G, ydSI]);
+  // FTBF + stabilité + horizon — EXACT retard compris (F5, comme l'onglet 2D) :
+  // soufflerie ⟹ DDE (retard dans la boucle) : oscillations et instabilité
+  // à fort k réelles et détectées sur les données (pas par les pôles polys).
+  const sim = useMemo(() => closedLoopStepAuto(G, ydSI, 1600), [G, ydSI]);
 
   // Références mutables lues par la boucle de lecture
   const stateRef = useRef<SimState>({ t: 0, y: 0, yd: ydSI, e: ydSI, playing: false });
