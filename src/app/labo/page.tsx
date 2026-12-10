@@ -269,8 +269,8 @@ export default function LaboPage() {
             </li>
           </ul>
           <p className="muted" style={{ marginBottom: 0 }}>
-            Suite du Labo : le <strong>Studio 2D</strong> (Bode, Nyquist, Black, Routh interactif, impulsionnelle,
-            précision) — puis les 7 systèmes réels en 3D, correcteurs P-PI-PD-PID et générateur d&rsquo;étude complète.
+            Suite du Labo : le <strong>Studio FTBO</strong> (Bode, Nyquist, Black, Routh interactif, impulsionnelle,
+            précision) — puis les 8 systèmes réels en 2D et 3D, correcteurs P-PI-PD-PID et générateur d&rsquo;étude complète.
           </p>
         </div>
       </div>
